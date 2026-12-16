@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 export default function TeacherDashboard() {
   const [videos, setVideos] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [newPin, setNewPin] = useState('')
   const [pinSaved, setPinSaved] = useState(false)
 
@@ -23,6 +24,11 @@ export default function TeacherDashboard() {
   }
 
   async function togglePublished(v) {
+    if (!v.published && !v.lines?.length) {
+      setNotice(`"${v.title}" todavía no tiene subtítulos. Ábrelo en "Editar" y pega la transcripción del video.`)
+      return
+    }
+    setNotice('')
     try { await saveVideo({ ...v, published: !v.published }) } catch (err) { setError(storageErrorMessage(err)); return }
     load()
   }
@@ -37,6 +43,12 @@ export default function TeacherDashboard() {
 
   return (
     <div className="page">
+      {notice && (
+        <div className="notice-error" role="alert">
+          <p>{notice}</p>
+          <button type="button" className="btn btn-white sm" onClick={() => setNotice('')}>Entendido</button>
+        </div>
+      )}
       {error && (
         <div className="notice-error" role="alert">
           <p>{error}</p>

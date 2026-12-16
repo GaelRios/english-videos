@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { speak } from '../speak'
 import { student } from '../lib/db'
+import { importantWords } from '../lib/transcript'
 import Icon from './Icon'
 import { Medal } from './Illustrations'
 
@@ -33,58 +34,103 @@ const PRAISE = ['¡Muy bien!', '¡Genial!', '¡Eres un héroe!', '¡Excelente!',
 const PRAISE_EN = ['Great job!', 'Awesome!', 'Super!', 'Well done!', 'Fantastic!']
 
 /**
- * Crea las preguntas a partir del video:
- *  - con las palabras del profe: "¿qué significa?", "¿cómo se dice?", "escucha y elige"
- *  - con los subtítulos: "ordena la frase" y "completa la frase"
+ * Crea las preguntas solo con lo que dice el video:
+ *  - palabras importantes de sus subtítulos: "escucha y elige", "completa la frase"
+ *  - sus frases reales: "¿qué significa esta frase?" (con el español del video) y "ordena la frase"
+ *  - si el profe escribió el significado de alguna palabra: "¿qué significa?" y "¿cómo se dice?"
  */
+const MAX_QUESTIONS = 8
+
 function buildQuestions(video) {
-  // Vocabulario sin palabras repetidas
+  const lines = (video.lines ?? []).filter((l) => l.en?.trim())
+  // Vocabulario del profe, sin repetidos
   const vocab = []
   for (const v of video.vocab ?? []) {
     if (v.word?.trim() && v.meaning?.trim() && !vocab.some((x) => norm(x.word) === norm(v.word))) vocab.push(v)
   }
-  const lines = (video.lines ?? []).filter((l) => l.en?.trim())
-  const wordMap = new Map() // minúsculas → forma original, sin repetidos
+  const wordMap = new Map() // todas las palabras del video: minúsculas → forma original
   for (const l of lines) for (const t of l.en.split(/\s+/)) {
     const w = cleanWord(t)
     if (w.length > 2 && !wordMap.has(norm(w))) wordMap.set(norm(w), w)
   }
   const allWords = [...wordMap.values()]
-  const qs = []
+  // Palabras clave: las del profe (si salen en el video o no) y las importantes del video
+  const keyWords = [...new Set([...vocab.map((v) => norm(v.word)), ...importantWords(lines, 12)])]
+  const contentWords = new Set(importantWords(lines, 200))
+  const emojiOf = (w) => vocab.find((v) => norm(v.word) === norm(w))?.emoji
 
-  const vTypes = ['meaning', 'word', 'listen']
-  let made = 0
+  const groups = []
+
+  // 1. Significados escritos por el profe
+  const vocabQs = []
+  const vTypes = ['meaning', 'word']
   for (const v of shuffle(vocab)) {
-    if (made >= 5) break
-    const type = vTypes[made % 3]
+    if (vocabQs.length >= 3) break
+    const type = vTypes[vocabQs.length % 2]
     const key = type === 'meaning' ? 'meaning' : 'word'
     const others = vocabDistractors(vocab, v, key, 2)
     if (others.length < 1) continue // sin opciones reales no hay pregunta
-    qs.push({ type, item: v, answer: v[key], options: shuffle([v[key], ...others]) })
-    made++
+    vocabQs.push({ type, item: v, answer: v[key], options: shuffle([v[key], ...others]) })
   }
+  groups.push(vocabQs)
 
-  const nLines = made >= 3 ? 3 : 6
-  const orderable = shuffle(lines.filter((l) => { const n = l.en.split(/\s+/).length; return n >= 3 && n <= 7 }))
-  const blankable = shuffle(lines.filter((l) => l.en.split(/\s+/).some((t) => cleanWord(t).length > 2)))
-  for (let i = 0; i < nLines; i++) {
-    if (i % 2 === 0 && orderable.length) {
-      const l = orderable.shift()
+  // 2. Escucha y elige: palabras importantes del video
+  const listenQs = []
+  for (const w of shuffle(keyWords)) {
+    if (listenQs.length >= 2) break
+    const others = shuffle(keyWords.filter((x) => x !== w)).slice(0, 2)
+    if (others.length < 2) break
+    listenQs.push({ type: 'listen', item: { word: w, emoji: emojiOf(w) }, answer: w, options: shuffle([w, ...others]) })
+  }
+  groups.push(listenQs)
+
+  // 3. ¿Qué significa esta frase? Con la traducción real del video
+  const withEs = lines.filter((l) => l.es?.trim())
+  const phraseQs = []
+  for (const l of shuffle(withEs)) {
+    if (phraseQs.length >= 2) break
+    const others = [...new Set(shuffle(withEs.filter((x) => norm(x.es) !== norm(l.es))).map((x) => x.es))].slice(0, 2)
+    if (others.length < 2) break
+    phraseQs.push({ type: 'phrase', line: l, answer: l.es, options: shuffle([l.es, ...others]) })
+  }
+  groups.push(phraseQs)
+
+  // 4. Ordena la frase
+  const orderQs = shuffle(lines.filter((l) => { const n = l.en.split(/\s+/).length; return n >= 3 && n <= 7 }))
+    .slice(0, 2)
+    .map((l) => {
       const tokens = l.en.split(/\s+/)
       let mixed = shuffle(tokens.map((t, k) => ({ t, k })))
       if (mixed.every((m, k) => m.k === k)) mixed = mixed.reverse()
-      qs.push({ type: 'order', line: l, tokens, mixed })
-    } else if (blankable.length) {
-      const l = blankable.shift()
-      const words = l.en.split(/\s+/)
-      const candidates = words.map((t, k) => ({ w: cleanWord(t), k })).filter((x) => x.w.length > 2)
-      const { w, k } = candidates[Math.floor(Math.random() * candidates.length)]
-      const others = shuffle(allWords.filter((x) => norm(x) !== norm(w))).slice(0, 2)
-      if (others.length < 2) continue
-      qs.push({ type: 'blank', line: l, before: words.slice(0, k).join(' '), after: words.slice(k + 1).join(' '), raw: words[k], answer: w, options: shuffle([w, ...others]) })
-    }
+      return { type: 'order', line: l, tokens, mixed }
+    })
+  groups.push(orderQs)
+
+  // 5. Completa la frase: se esconde de preferencia una palabra importante
+  const blankQs = []
+  for (const l of shuffle(lines)) {
+    if (blankQs.length >= 3) break
+    const words = l.en.split(/\s+/)
+    const candidates = words.map((t, k) => ({ w: cleanWord(t), k })).filter((x) => x.w.length > 2)
+    if (!candidates.length) continue
+    const key = candidates.filter((x) => keyWords.includes(norm(x.w)))
+    const pool = key.length ? key : candidates
+    const { w, k } = pool[Math.floor(Math.random() * pool.length)]
+    // Opciones: otras palabras con contenido del video (no "the", "and"…)
+    const content = allWords.filter((x) => norm(x) !== norm(w) && contentWords.has(norm(x)))
+    const rest = allWords.filter((x) => norm(x) !== norm(w) && !contentWords.has(norm(x)))
+    const others = [...shuffle(content), ...shuffle(rest)].slice(0, 2)
+    if (others.length < 2) continue
+    blankQs.push({ type: 'blank', line: l, before: words.slice(0, k).join(' '), after: words.slice(k + 1).join(' '), raw: words[k], answer: w, options: shuffle([w, ...others]) })
   }
-  return qs.length > 4 ? [...qs.slice(0, 2), ...shuffle(qs.slice(2))] : qs
+  groups.push(blankQs)
+
+  // Reparte: una de cada tipo por turnos hasta llenar el juego
+  const qs = []
+  while (qs.length < MAX_QUESTIONS && groups.some((g) => g.length)) {
+    for (const g of groups) if (g.length && qs.length < MAX_QUESTIONS) qs.push(g.shift())
+  }
+  return qs
 }
 
 function Confetti() {
@@ -137,7 +183,7 @@ export default function Game({ video, onBack, active = true }) {
     setPicked(opt)
     const ok = opt === q.answer
     grade(ok)
-    if (!ok && q.type !== 'blank') setTimeout(() => speak(q.item.word, 0.75), 700)
+    if (!ok && q.item) setTimeout(() => speak(q.item.word, 0.75), 700)
   }
 
   function checkOrder() {
@@ -216,7 +262,14 @@ export default function Game({ video, onBack, active = true }) {
           <>
             <p className="game-ask">Escucha y elige</p>
             <button type="button" className="listen-btn" aria-label="Escuchar otra vez" onClick={() => speak(q.item.word, 0.75)}><Icon name="speaker" size={56} /></button>
-            <div className="game-emoji small" aria-hidden="true">{answered ? q.item.emoji : <span className="mystery">?</span>}</div>
+            <div className="game-emoji small" aria-hidden="true">{answered ? (q.item.emoji || <span lang="en" className="reveal-word">{q.item.word}</span>) : <span className="mystery">?</span>}</div>
+          </>
+        )}
+        {q.type === 'phrase' && (
+          <>
+            <p className="game-ask">¿Qué significa esta frase?</p>
+            <p className="game-word phrase"><span lang="en">{q.line.en}</span>
+              <button type="button" className="icon-btn" aria-label="Escuchar" onClick={() => speak(q.line.en, 0.8)}><Icon name="speaker" /></button></p>
           </>
         )}
         {q.type === 'blank' && (
@@ -255,7 +308,7 @@ export default function Game({ video, onBack, active = true }) {
               else if (picked === opt) cls += ' wrong'
               return (
                 <button key={opt} type="button" className={cls} onClick={() => choose(opt)} disabled={answered && opt !== picked && opt !== q.answer}
-                  lang={q.type === 'meaning' ? 'es' : 'en'}>
+                  lang={q.type === 'meaning' || q.type === 'phrase' ? 'es' : 'en'}>
                   {opt}
                 </button>
               )

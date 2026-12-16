@@ -8,8 +8,11 @@ Diseño estilo cómic y responsivo (celular, tablet y computadora).
 **🧑‍🏫 Profe** (la primera vez crea su propio código; después entra con él. 5 intentos fallidos bloquean 1 minuto y la sesión se cierra sola tras 30 min sin uso):
 - Sube videos con un enlace de YouTube o un archivo MP4.
 - Elige el minuto que se muestra (segundo de inicio y de fin).
-- Escribe los subtítulos (`inglés | español`) y los sincroniza tocando **⏱ Marcar** mientras el video avanza.
-- Agrega las palabras del juego (emoji + inglés + español).
+- Pega la **transcripción real del video** (en YouTube: *…más → Mostrar transcripción*, copiar y pegar) en inglés y, si el video la tiene, en español.
+  También acepta archivos `.srt` / `.vtt`. La app crea las tarjetas con esas frases y sus tiempos: **no inventa ni traduce subtítulos**.
+  Si una parte no tiene español en el video, la tarjeta queda solo en inglés.
+- El juego sale solo del video: palabras importantes de sus subtítulos y sus frases reales. Opcionalmente el profe agrega el significado de algunas palabras.
+- YouTube no permite que una página lea los subtítulos sola (los bloquea el navegador y su API solo se los da al dueño del canal); por eso se pegan.
 - Publica u oculta cada video, lo edita o lo borra.
 
 **🧒 Alumno** (escribe su nombre):
@@ -52,5 +55,6 @@ src/
 ├── components/SubtitleCard(s).jsx
 ├── components/Controls.jsx
 ├── components/Game.jsx           juego
-└── data/lesson.json              video de ejemplo inicial
+├── lib/transcript.js             lee la transcripción de YouTube / .srt / .vtt y elige palabras importantes
+└── data/lesson.json              video de ejemplo inicial (sin subtítulos: el profe pega los reales)
 ```

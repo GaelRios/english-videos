@@ -50,13 +50,27 @@ export function storageErrorMessage(err) {
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
+// El demo trae el video, pero NO subtítulos: el profe pega la transcripción real del video.
+// Queda oculto para los alumnos hasta que tenga tarjetas.
+const SEED_VERSION = '2'
+const OLD_DEMO_FIRST_LINE = 'Look! A big robot!' // frases de ejemplo de la versión anterior
+
 async function seedIfEmpty() {
-  if (localStorage.getItem('ev-seeded')) return
-  const all = await run('videos', 'readonly', (s) => s.getAll())
-  if (!all.length) {
-    await run('videos', 'readwrite', (s) => s.put({ ...demo, id: 'demo', published: true, createdAt: Date.now() }))
+  const seeded = localStorage.getItem('ev-seeded')
+  if (seeded === SEED_VERSION) return
+  if (!seeded) {
+    const all = await run('videos', 'readonly', (s) => s.getAll())
+    if (!all.length) {
+      await run('videos', 'readwrite', (s) => s.put({ ...demo, id: 'demo', published: false, createdAt: Date.now() }))
+    }
+  } else {
+    // Quita las frases de ejemplo del demo anterior (no eran los subtítulos reales del video)
+    const old = await run('videos', 'readonly', (s) => s.get('demo'))
+    if (old?.lines?.[0]?.en === OLD_DEMO_FIRST_LINE) {
+      await run('videos', 'readwrite', (s) => s.put({ ...old, lines: [], vocab: [], transcriptEn: '', transcriptEs: '', published: false }))
+    }
   }
-  localStorage.setItem('ev-seeded', '1')
+  localStorage.setItem('ev-seeded', SEED_VERSION)
 }
 
 export async function listVideos() {

@@ -5,28 +5,8 @@
   "youtubeId": "un1xQhAJGJs",
   "start": 0,
   "end": 60,
-  "lines": [
-    { "start": 0, "end": 6, "en": "Look! A big robot!", "es": "¡Mira! ¡Un robot grande!" },
-    { "start": 6, "end": 12, "en": "Hulk is very strong.", "es": "Hulk es muy fuerte." },
-    { "start": 12, "end": 18, "en": "Thor has a hammer.", "es": "Thor tiene un martillo." },
-    { "start": 18, "end": 24, "en": "Let's go, team!", "es": "¡Vamos, equipo!" },
-    { "start": 24, "end": 30, "en": "The robots are fast.", "es": "Los robots son rápidos." },
-    { "start": 30, "end": 36, "en": "I can jump very high!", "es": "¡Puedo saltar muy alto!" },
-    { "start": 36, "end": 42, "en": "Help me, please!", "es": "¡Ayúdame, por favor!" },
-    { "start": 42, "end": 48, "en": "We are friends.", "es": "Somos amigos." },
-    { "start": 48, "end": 54, "en": "Hulk smash!", "es": "¡Hulk aplasta!" },
-    { "start": 54, "end": 60, "en": "We did it! Good job!", "es": "¡Lo logramos! ¡Buen trabajo!" }
-  ],
-  "vocab": [
-    { "word": "robot", "meaning": "robot", "emoji": "🤖" },
-    { "word": "big", "meaning": "grande", "emoji": "🐘" },
-    { "word": "strong", "meaning": "fuerte", "emoji": "💪" },
-    { "word": "hammer", "meaning": "martillo", "emoji": "🔨" },
-    { "word": "team", "meaning": "equipo", "emoji": "🤝" },
-    { "word": "fast", "meaning": "rápido", "emoji": "⚡" },
-    { "word": "jump", "meaning": "saltar", "emoji": "🦘" },
-    { "word": "help", "meaning": "ayudar", "emoji": "🆘" },
-    { "word": "friends", "meaning": "amigos", "emoji": "👫" },
-    { "word": "smash", "meaning": "aplastar", "emoji": "💥" }
-  ]
+  "lines": [],
+  "vocab": [],
+  "transcriptEn": "",
+  "transcriptEs": ""
 }

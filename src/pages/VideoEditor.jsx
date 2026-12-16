@@ -3,11 +3,12 @@ import VideoPlayer from '../components/VideoPlayer'
 import { go, setNavGuard } from '../lib/router'
 import { getFileUrl, getVideo, newId, saveFile, saveVideo, storageErrorMessage } from '../lib/db'
 import { fmtTime, parseYouTubeId } from '../lib/youtube'
+import { buildLines, importantWords, parseTranscript } from '../lib/transcript'
 import Icon from '../components/Icon'
 
 const EMPTY = {
   title: '', description: '', source: 'youtube', youtubeId: '', start: 0, end: 60,
-  lines: [], vocab: [], published: true,
+  lines: [], vocab: [], published: true, transcriptEn: '', transcriptEs: '',
 }
 const MAX_MB = 200
 
@@ -19,7 +20,7 @@ export default function VideoEditor({ id }) {
   const [file, setFile] = useState(null)
   const [fileUrl, setFileUrl] = useState('')
   const [time, setTime] = useState(0)
-  const [bulk, setBulk] = useState('')
+  const [importInfo, setImportInfo] = useState(null) // { ok, text }
   const [errors, setErrors] = useState([])
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -90,13 +91,52 @@ export default function VideoEditor({ id }) {
   if (!draft) return <div className="page"><p className="empty">Cargando…</p></div>
 
   const hasVideo = draft.source === 'youtube' ? Boolean(draft.youtubeId) : Boolean(fileUrl)
-  const nextUntimed = draft.lines.findIndex((l) => l.start == null)
+  const missingEs = draft.lines.filter((l) => l.en.trim() && !l.es.trim()).length
+  const suggestions = importantWords(draft.lines, 12)
+    .filter((w) => !draft.vocab.some((v) => v.word.trim().toLowerCase() === w))
 
   function applyRange() {
     const start = Math.max(0, Number(range.start) || 0)
     const end = Math.max(start + 1, Number(range.end) || start + 60)
     setRange({ start: String(start), end: String(end) })
-    if (start !== draft.start || end !== draft.end) update({ start, end })
+    if (start === draft.start && end === draft.end) return
+    // Si ya hay transcripción, las tarjetas se vuelven a sacar del nuevo tramo
+    if (draft.transcriptEn?.trim()) readTranscript({ start, end })
+    else update({ start, end })
+  }
+
+  // ----- Subtítulos del video -----
+  function readTranscript(patch = {}) {
+    const d = { ...draft, ...patch }
+    const en = parseTranscript(d.transcriptEn)
+    const es = parseTranscript(d.transcriptEs)
+    if (!en.length) {
+      update(patch)
+      setImportInfo({ ok: false, text: 'No encontré subtítulos con tiempos en el texto en inglés. Copia la transcripción completa, con los tiempos (0:00, 0:03…).' })
+      return
+    }
+    const lines = buildLines(en, es, d.start, d.end)
+    update({ ...patch, lines })
+    if (!lines.length) {
+      setImportInfo({ ok: false, text: `La transcripción va de ${fmtTime(en[0].start)} a ${fmtTime(en[en.length - 1].start)}, pero ninguna frase cae entre ${fmtTime(d.start)} y ${fmtTime(d.end)}. Cambia "Empieza" y "Termina".` })
+      return
+    }
+    const sinEs = lines.filter((l) => !l.es).length
+    setImportInfo({
+      ok: true,
+      text: `Listo: ${lines.length} tarjetas con los subtítulos del video` +
+        (es.length ? (sinEs ? ` (${sinEs} sin español en ese momento del video).` : ', en inglés y español.') : '. Falta el español: pega la transcripción en español si el video la tiene.'),
+    })
+  }
+
+  function loadFile(key) {
+    return async (e) => {
+      const f = e.target.files?.[0]
+      e.target.value = ''
+      if (!f) return
+      if (f.size > 2 * 1024 * 1024) { setImportInfo({ ok: false, text: 'Ese archivo es muy grande para ser de subtítulos.' }); return }
+      update({ [key]: await f.text() })
+    }
   }
 
   function pickFile(e) {
@@ -112,22 +152,6 @@ export default function VideoEditor({ id }) {
   // ----- Subtítulos -----
   const setLine = (i, patch) => update({ lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const removeLine = (i) => update({ lines: draft.lines.filter((_, j) => j !== i) })
-  const addLine = () => update({ lines: [...draft.lines, { start: null, en: '', es: '' }] })
-  const now = () => Math.round((playerRef.current?.getTime() ?? 0) * 10) / 10
-
-  function addBulk() {
-    const rows = bulk.split('\n').map((r) => r.trim()).filter(Boolean).map((r) => {
-      const [en, es = ''] = r.split('|').map((s) => s.trim())
-      return { start: null, en, es }
-    })
-    update({ lines: [...draft.lines, ...rows] })
-    setBulk('')
-  }
-
-  function markNext() {
-    if (nextUntimed < 0) return
-    setLine(nextUntimed, { start: now() })
-  }
 
   function seekTo(t) {
     playerRef.current?.seek(t)
@@ -136,7 +160,7 @@ export default function VideoEditor({ id }) {
 
   // ----- Vocabulario -----
   const setWord = (i, patch) => update({ vocab: draft.vocab.map((w, j) => (j === i ? { ...w, ...patch } : w)) })
-  const addWord = () => update({ vocab: [...draft.vocab, { word: '', meaning: '', emoji: '⭐' }] })
+  const addWord = (word = '') => update({ vocab: [...draft.vocab, { word, meaning: '', emoji: '⭐' }] })
   const removeWord = (i) => update({ vocab: draft.vocab.filter((_, j) => j !== i) })
 
   async function save() {
@@ -144,9 +168,9 @@ export default function VideoEditor({ id }) {
     if (!draft.title.trim()) errs.push('Escribe un título.')
     if (!hasVideo) errs.push(draft.source === 'youtube' ? 'Pega un enlace de YouTube válido.' : 'Sube un archivo de video.')
     const lines = draft.lines.filter((l) => l.en.trim())
-    if (!lines.length) errs.push('Agrega al menos un subtítulo.')
-    if (lines.some((l) => l.start == null)) errs.push('Hay subtítulos sin tiempo: usa "Marcar".')
-    else if (new Set(lines.map((l) => l.start)).size < lines.length) errs.push('Dos frases tienen el mismo tiempo: márcalas mientras el video se reproduce.')
+    if (!lines.length) errs.push('Pega la transcripción del video y toca "Crear tarjetas".')
+    if (lines.some((l) => l.start == null)) errs.push('Hay subtítulos sin tiempo.')
+    else if (new Set(lines.map((l) => l.start)).size < lines.length) errs.push('Dos frases tienen el mismo tiempo: borra una.')
     if (lines.some((l) => l.start != null && (l.start < draft.start || l.start >= draft.end))) errs.push(`Hay frases fuera del minuto elegido (${draft.start}–${draft.end} s).`)
     setErrors(errs)
     if (errs.length) return
@@ -257,41 +281,73 @@ export default function VideoEditor({ id }) {
         {/* Columna derecha: subtítulos y vocabulario */}
         <div className="editor-col">
           <section className="panel-box">
-            <h3>3. Subtítulos</h3>
-            <p className="meta">
-              Pega las frases (una por línea, <code>inglés | español</code>). Luego reproduce el video y toca
-              <b> Marcar</b> justo cuando empieza cada frase.
-            </p>
-            <textarea rows={4} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'Look! A big robot! | ¡Mira! ¡Un robot grande!\nHulk is very strong. | Hulk es muy fuerte.'} />
-            <div className="row">
-              <button type="button" className="btn btn-white" onClick={addBulk} disabled={!bulk.trim()}><Icon name="plus" /> Agregar frases</button>
-              <button type="button" className="btn btn-red" onClick={markNext} disabled={nextUntimed < 0 || !hasVideo}>
-                <Icon name="clock" /> Marcar {nextUntimed >= 0 ? `la frase ${nextUntimed + 1}` : ''}
-              </button>
-            </div>
+            <h3>3. Subtítulos del video</h3>
+            <p className="meta">Las tarjetas salen de los subtítulos reales del video, con sus mismos tiempos.</p>
+            {draft.source === 'youtube' ? (
+              <ol className="howto">
+                <li>Abre el video en YouTube desde una computadora.</li>
+                <li>Debajo del video toca <b>…más</b> y luego <b>Mostrar transcripción</b>.</li>
+                <li>Selecciona todo el texto del panel, con los tiempos, cópialo y pégalo en <b>Inglés</b>.</li>
+                <li>Si el video tiene español, cambia el idioma del panel a <b>Español</b> y pégalo abajo.</li>
+              </ol>
+            ) : (
+              <p className="meta">Sube o pega el archivo de subtítulos del video (<code>.srt</code> o <code>.vtt</code>) en inglés y, si lo tienes, en español.</p>
+            )}
 
-            <ol className="line-list">
-              {draft.lines.map((l, i) => (
-                <li key={i} className={`line-row ${i === nextUntimed ? 'is-next' : ''}`}>
-                  <div className="line-time">
-                    <span className="card-num sm">{i + 1}</span>
-                    <button type="button" className="time-chip" onClick={() => l.start != null && seekTo(l.start)} disabled={l.start == null} title="Ver desde aquí">
-                      {l.start == null ? 'sin tiempo' : <><Icon name="play" size={14} /> {fmtTime(l.start)}</>}
-                    </button>
-                    <button type="button" className="mini" onClick={() => setLine(i, { start: now() })} disabled={!hasVideo} title="Usar el tiempo actual del video"><Icon name="clock" size={18} /></button>
-                    <button type="button" className="mini" onClick={() => removeLine(i)} aria-label={`Borrar frase ${i + 1}`}><Icon name="trash" size={18} /></button>
-                  </div>
-                  <input value={l.en} onChange={(e) => setLine(i, { en: e.target.value })} placeholder="Frase en inglés" lang="en" aria-label={`Frase ${i + 1} en inglés`} />
-                  <input value={l.es} onChange={(e) => setLine(i, { es: e.target.value })} placeholder="Traducción al español" aria-label={`Frase ${i + 1} en español`} />
-                </li>
-              ))}
-            </ol>
-            <button type="button" className="btn btn-white" onClick={addLine}><Icon name="plus" /> Una frase</button>
+            <div className="field">
+              <span>Inglés <small className="file-link">o <label>sube un archivo<input type="file" accept=".srt,.vtt,.txt,text/vtt" onChange={loadFile('transcriptEn')} /></label></small></span>
+              <textarea rows={4} lang="en" aria-label="Transcripción en inglés" value={draft.transcriptEn ?? ''} onChange={(e) => update({ transcriptEn: e.target.value })} placeholder={'0:00\nprimera frase del video\n0:03\nsegunda frase…'} />
+            </div>
+            <div className="field">
+              <span>Español (opcional) <small className="file-link">o <label>sube un archivo<input type="file" accept=".srt,.vtt,.txt,text/vtt" onChange={loadFile('transcriptEs')} /></label></small></span>
+              <textarea rows={3} aria-label="Transcripción en español" value={draft.transcriptEs ?? ''} onChange={(e) => update({ transcriptEs: e.target.value })} placeholder={'0:00\nla misma transcripción, en español'} />
+            </div>
+            <button type="button" className="btn btn-red" onClick={() => readTranscript()} disabled={!draft.transcriptEn?.trim()}>
+              <Icon name="chat" /> Crear tarjetas
+            </button>
+            {importInfo && <p className={importInfo.ok ? 'ok-text' : 'form-error'} role="status">{importInfo.text}</p>}
+            {!importInfo && missingEs > 0 && draft.lines.length > 0 && (
+              <p className="warn-text">{missingEs} de {draft.lines.length} tarjetas no tienen español.</p>
+            )}
+
+            {draft.lines.length > 0 && (
+              <>
+                <p className="meta">Toca el tiempo para ver esa parte. Puedes corregir errores de escritura del subtítulo.</p>
+                <ol className="line-list">
+                  {draft.lines.map((l, i) => (
+                    <li key={i} className="line-row">
+                      <div className="line-time">
+                        <span className="card-num sm">{i + 1}</span>
+                        <button type="button" className="time-chip" onClick={() => seekTo(l.start)} disabled={!hasVideo} title="Ver desde aquí">
+                          <Icon name="play" size={14} /> {fmtTime(l.start)}
+                        </button>
+                        <button type="button" className="mini" onClick={() => removeLine(i)} aria-label={`Quitar frase ${i + 1}`}><Icon name="trash" size={18} /></button>
+                      </div>
+                      <input value={l.en} onChange={(e) => setLine(i, { en: e.target.value })} lang="en" aria-label={`Frase ${i + 1} en inglés`} />
+                      <input value={l.es} onChange={(e) => setLine(i, { es: e.target.value })} placeholder="(sin español en el video)" aria-label={`Frase ${i + 1} en español`} />
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
           </section>
 
           <section className="panel-box">
             <h3>4. Palabras para el juego</h3>
-            <p className="meta">El juego usa estas palabras y también las frases de los subtítulos.</p>
+            <p className="meta">
+              El juego ya usa las frases y las palabras importantes del video. Si agregas el significado de una palabra,
+              el juego también pregunta "¿Qué significa?".
+            </p>
+            {suggestions.length > 0 && (
+              <div className="suggest">
+                <span className="meta">Palabras importantes del video (toca para agregar):</span>
+                <div className="chips">
+                  {suggestions.map((w) => (
+                    <button key={w} type="button" className="chip" lang="en" onClick={() => addWord(w)}><Icon name="plus" size={14} /> {w}</button>
+                  ))}
+                </div>
+              </div>
+            )}
             <ul className="vocab-edit">
               {draft.vocab.map((w, i) => (
                 <li key={i}>
@@ -302,7 +358,7 @@ export default function VideoEditor({ id }) {
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn btn-white" onClick={addWord}><Icon name="plus" /> Palabra</button>
+            <button type="button" className="btn btn-white" onClick={() => addWord()}><Icon name="plus" /> Palabra</button>
           </section>
         </div>
       </div>

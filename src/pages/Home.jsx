@@ -61,7 +61,7 @@ export default function Home() {
         <form className="role role-teacher" onSubmit={enterTeacher}>
           <TeacherArt />
           <h2>Soy profe</h2>
-          <p>Sube videos, escribe los subtítulos y las palabras del juego.</p>
+          <p>Sube videos de YouTube y crea las tarjetas con sus subtítulos reales.</p>
           <label className="field">
             <span>{firstTime ? 'Crea tu código de profe' : 'Código del profe'}</span>
             <input
