@@ -110,8 +110,27 @@ function parseYouTube(raw) {
   return cues
 }
 
+const UNIT_WORD = '(?:horas?|hours?|minutos?|minutes?|segundos?|seconds?)'
+
+/**
+ * Según el navegador, YouTube copia el tiempo "leído" partido en varias líneas:
+ *   "0:4747\nsegundos‘I like…"  o  "0:47\n47\nsegundos\nI like…"
+ * Aquí se vuelve a juntar para que quede "0:4747 segundos‘I like…" (una frase por línea).
+ */
+function joinSplitPanelLines(text) {
+  return text
+    // número y unidad separados: "47\nsegundos" → "47 segundos"
+    .replace(new RegExp(`(\\d)[ \\t]*\\n[ \\t]*(?=${UNIT_WORD})`, 'g'), '$1 ')
+    // "1 minuto y\n5 segundos" / "1 minute,\n5 seconds" → en una línea
+    .replace(new RegExp(`(${UNIT_WORD})(,|\\s+y|\\s+and)?[ \\t]*\\n[ \\t]*(?=(?:y\\s+|and\\s+)?\\d+\\s+${UNIT_WORD})`, 'g'), '$1$2 ')
+    // tiempo solo en su línea seguido del número leído: "0:47\n47 segundos" → "0:4747 segundos"
+    .replace(new RegExp(`^((?:\\d{1,2}:)?\\d{1,2}:\\d{2})[ \\t]*\\n[ \\t]*(?=\\d+\\s+${UNIT_WORD})`, 'gm'), '$1')
+    // unidad sola al final de la línea y el texto en la siguiente: "47 segundos\nI like" → "47 segundosI like"
+    .replace(new RegExp(`^((?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\d+\\s+${UNIT_WORD}(?:(?:,\\s*|\\s+y\\s+|\\s+and\\s+|\\s+)\\d+\\s+${UNIT_WORD})*)[ \\t]*\\n[ \\t]*(?!(?:\\d{1,2}:)?\\d{1,2}:\\d{2})`, 'gm'), '$1')
+}
+
 export function parseTranscript(raw) {
-  const text = String(raw ?? '').replace(/^﻿/, '').replace(/\r/g, '')
+  const text = joinSplitPanelLines(String(raw ?? '').replace(/^﻿/, '').replace(/\r/g, '').replace(/ /g, ' '))
   if (!text.trim()) return []
   const cues = (text.includes('-->') ? parseTimed(text) : parseYouTube(text)).sort((a, b) => a.start - b.start)
   // Si un subtítulo no trae final, termina donde empieza el siguiente

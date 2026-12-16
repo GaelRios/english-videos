@@ -14,6 +14,7 @@ const MAX_MB = 200
 
 export default function VideoEditor({ id }) {
   const playerRef = useRef(null)
+  const pasted = useRef(false)
   const [draft, setDraft] = useState(null)
   const [ytInput, setYtInput] = useState('')
   const [range, setRange] = useState({ start: '0', end: '60' })
@@ -112,7 +113,7 @@ export default function VideoEditor({ id }) {
     const es = parseTranscript(d.transcriptEs)
     if (!en.length) {
       update(patch)
-      setImportInfo({ ok: false, text: 'No encontré subtítulos con tiempos en el texto en inglés. Copia la transcripción completa, con los tiempos (0:00, 0:03…).' })
+      setImportInfo({ ok: false, text: 'No encontré subtítulos en lo que pegaste. En YouTube abre primero «Mostrar transcripción» (debajo del video, en …más) y después copia con Ctrl+A y Ctrl+C.' })
       return
     }
     const lines = buildLines(en, es, d.start, d.end)
@@ -129,13 +130,22 @@ export default function VideoEditor({ id }) {
     })
   }
 
+  // Al pegar o subir un archivo, las tarjetas se crean solas (no hace falta tocar "Crear tarjetas")
+  function onTranscript(key, value, force = false) {
+    const auto = force || pasted.current
+    pasted.current = false
+    const hasEnglish = key === 'transcriptEn' ? value.trim() : draft.transcriptEn?.trim()
+    if (auto && hasEnglish) readTranscript({ [key]: value })
+    else update({ [key]: value })
+  }
+
   function loadFile(key) {
     return async (e) => {
       const f = e.target.files?.[0]
       e.target.value = ''
       if (!f) return
       if (f.size > 2 * 1024 * 1024) { setImportInfo({ ok: false, text: 'Ese archivo es muy grande para ser de subtítulos.' }); return }
-      update({ [key]: await f.text() })
+      onTranscript(key, await f.text(), true)
     }
   }
 
@@ -297,11 +307,11 @@ export default function VideoEditor({ id }) {
 
             <div className="field">
               <span>Inglés <small className="file-link">o <label>sube un archivo<input type="file" accept=".srt,.vtt,.txt,text/vtt" onChange={loadFile('transcriptEn')} /></label></small></span>
-              <textarea rows={4} lang="en" aria-label="Transcripción en inglés" value={draft.transcriptEn ?? ''} onChange={(e) => update({ transcriptEn: e.target.value })} placeholder={'0:00\nprimera frase del video\n0:03\nsegunda frase…'} />
+              <textarea rows={4} lang="en" aria-label="Transcripción en inglés" value={draft.transcriptEn ?? ''} onChange={(e) => onTranscript('transcriptEn', e.target.value)} onPaste={() => { pasted.current = true }} placeholder={'0:00\nprimera frase del video\n0:03\nsegunda frase…'} />
             </div>
             <div className="field">
               <span>Español (opcional) <small className="file-link">o <label>sube un archivo<input type="file" accept=".srt,.vtt,.txt,text/vtt" onChange={loadFile('transcriptEs')} /></label></small></span>
-              <textarea rows={3} aria-label="Transcripción en español" value={draft.transcriptEs ?? ''} onChange={(e) => update({ transcriptEs: e.target.value })} placeholder={'0:00\nla misma transcripción, en español'} />
+              <textarea rows={3} aria-label="Transcripción en español" value={draft.transcriptEs ?? ''} onChange={(e) => onTranscript('transcriptEs', e.target.value)} onPaste={() => { pasted.current = true }} placeholder={'0:00\nla misma transcripción, en español'} />
             </div>
             <button type="button" className="btn btn-red" onClick={() => readTranscript()} disabled={!draft.transcriptEn?.trim()}>
               <Icon name="chat" /> Crear tarjetas
