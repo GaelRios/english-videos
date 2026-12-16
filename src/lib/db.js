@@ -1,108 +1,113 @@
-// Almacenamiento de la plataforma en el navegador (IndexedDB).
-// Guarda los videos (datos + subtítulos + vocabulario) y los archivos MP4 subidos.
-// Para usarlo entre varios dispositivos hay que cambiar estas funciones
-// por un servidor (por ejemplo Supabase o Firebase); el resto de la app no cambia.
-import demo from '../data/lesson.json'
+// Datos de la plataforma en la nube (Supabase): videos, tarjetas, palabras y puntajes.
+// Así lo que sube el profe se ve en cualquier celular o computadora.
+// Las reglas de seguridad están en supabase/schema.sql.
+import { supabase } from './supabase'
 
-const DB_NAME = 'english-videos'
-let dbPromise = null
+const BUCKET = 'videos'
 
-function openDB() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1)
-      req.onupgradeneeded = () => {
-        const db = req.result
-        db.createObjectStore('videos', { keyPath: 'id' })
-        db.createObjectStore('files', { keyPath: 'id' })
-      }
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    }).catch((err) => {
-      dbPromise = null // permite reintentar
-      throw err
-    })
-  }
-  return dbPromise
-}
-
-async function run(store, mode, fn) {
-  const db = await openDB()
-  return new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction(store, mode)
-      const req = fn(tx.objectStore(store))
-      // Devuelve el resultado de la petición (undefined si no existe), nunca el objeto interno
-      tx.oncomplete = () => resolve(req ? req.result : undefined)
-      tx.onerror = () => reject(tx.error)
-      tx.onabort = () => reject(tx.error || new Error('Operación cancelada'))
-    } catch (err) {
-      reject(err)
-    }
-  })
-}
-
-// Mensaje entendible para errores de almacenamiento
+// Mensaje entendible para cualquier error al guardar o leer
 export function storageErrorMessage(err) {
-  if (err?.name === 'QuotaExceededError') return 'No hay espacio suficiente en este dispositivo. Libera espacio o usa un video más liviano.'
-  return 'No se pudo usar el almacenamiento del navegador. Si estás en modo privado/incógnito, abre la app en una ventana normal.'
-}
-
-export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-
-// El demo trae el video, pero NO subtítulos: el profe pega la transcripción real del video.
-// Queda oculto para los alumnos hasta que tenga tarjetas.
-const SEED_VERSION = '2'
-const OLD_DEMO_FIRST_LINE = 'Look! A big robot!' // frases de ejemplo de la versión anterior
-
-async function seedIfEmpty() {
-  const seeded = localStorage.getItem('ev-seeded')
-  if (seeded === SEED_VERSION) return
-  if (!seeded) {
-    const all = await run('videos', 'readonly', (s) => s.getAll())
-    if (!all.length) {
-      await run('videos', 'readwrite', (s) => s.put({ ...demo, id: 'demo', published: false, createdAt: Date.now() }))
-    }
-  } else {
-    // Quita las frases de ejemplo del demo anterior (no eran los subtítulos reales del video)
-    const old = await run('videos', 'readonly', (s) => s.get('demo'))
-    if (old?.lines?.[0]?.en === OLD_DEMO_FIRST_LINE) {
-      await run('videos', 'readwrite', (s) => s.put({ ...old, lines: [], vocab: [], transcriptEn: '', transcriptEs: '', published: false }))
-    }
+  const msg = String(err?.message || err || '')
+  if (!navigator.onLine || /fetch|network|NetworkError/i.test(msg)) {
+    return 'No hay conexión a internet. Revisa el wifi o los datos y vuelve a intentar.'
   }
-  localStorage.setItem('ev-seeded', SEED_VERSION)
+  if (err?.code === '42501' || /row-level security|permission denied/i.test(msg)) {
+    return 'Tu sesión de profe terminó o esta cuenta no tiene permiso. Sal y vuelve a entrar.'
+  }
+  if (/maximum allowed size|payload too large|413/i.test(msg)) {
+    return 'El archivo es demasiado grande (máximo 50 MB).'
+  }
+  return `Algo salió mal con el servidor. Intenta otra vez.${msg ? ` (${msg})` : ''}`
 }
 
-export async function listVideos() {
-  await seedIfEmpty()
-  const all = await run('videos', 'readonly', (s) => s.getAll())
-  return all.sort((a, b) => b.createdAt - a.createdAt)
+export const newId = () => crypto.randomUUID()
+const isUuid = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '')
+
+// Fila de la base de datos → objeto que usa la app
+function fromRow(r) {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    source: r.source,
+    youtubeId: r.youtube_id || '',
+    filePath: r.file_path || '',
+    start: Number(r.start_sec),
+    end: Number(r.end_sec),
+    lines: r.lines || [],
+    vocab: r.vocab || [],
+    transcriptEn: r.transcript_en || '',
+    transcriptEs: r.transcript_es || '',
+    published: r.published,
+    createdAt: Date.parse(r.created_at),
+  }
+}
+
+// Objeto de la app → fila de la base de datos
+function toRow(v) {
+  return {
+    id: v.id,
+    title: v.title,
+    description: v.description || '',
+    source: v.source,
+    youtube_id: v.source === 'youtube' ? v.youtubeId || null : null,
+    file_path: v.source === 'mp4' ? v.filePath || null : null,
+    start_sec: v.start,
+    end_sec: v.end,
+    lines: v.lines || [],
+    vocab: v.vocab || [],
+    transcript_en: v.transcriptEn || '',
+    transcript_es: v.transcriptEs || '',
+    published: Boolean(v.published),
+  }
+}
+
+// Alumnos: solo los publicados. Profe (mine = true): todos los suyos, también borradores.
+export async function listVideos({ mine = false } = {}) {
+  let q = supabase.from('videos').select('*').order('created_at', { ascending: false })
+  if (mine) q = q.eq('owner_id', teacher.userId)
+  else q = q.eq('published', true)
+  const { data, error } = await q
+  if (error) throw error
+  return data.map(fromRow)
 }
 
 export async function getVideo(id) {
-  await seedIfEmpty()
-  return run('videos', 'readonly', (s) => s.get(id))
+  if (!isUuid(id)) return null
+  const { data, error } = await supabase.from('videos').select('*').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data ? fromRow(data) : null
 }
 
-export function saveVideo(video) {
-  return run('videos', 'readwrite', (s) => s.put(video))
+export async function saveVideo(video) {
+  const { error } = await supabase.from('videos').upsert(toRow(video))
+  if (error) throw error
 }
 
-export async function deleteVideo(id) {
-  await run('files', 'readwrite', (s) => s.delete(id))
-  return run('videos', 'readwrite', (s) => s.delete(id))
+export async function deleteVideo(video) {
+  const { error } = await supabase.from('videos').delete().eq('id', video.id)
+  if (error) throw error
+  if (video.filePath) await supabase.storage.from(BUCKET).remove([video.filePath])
 }
 
-export function saveFile(id, blob) {
-  return run('files', 'readwrite', (s) => s.put({ id, blob }))
+// Sube el MP4 a la carpeta del profe y devuelve dónde quedó
+export async function saveFile(id, file) {
+  const ext = (file.name.match(/\.(mp4|webm|mov)$/i)?.[1] || 'mp4').toLowerCase()
+  const path = `${teacher.userId}/${id}.${ext}`
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
+    upsert: true,
+    contentType: file.type || 'video/mp4',
+  })
+  if (error) throw error
+  return path
 }
 
-export async function getFileUrl(id) {
-  const rec = await run('files', 'readonly', (s) => s.get(id))
-  return rec?.blob ? URL.createObjectURL(rec.blob) : ''
+export function getFileUrl(video) {
+  if (!video?.filePath) return ''
+  return supabase.storage.from(BUCKET).getPublicUrl(video.filePath).data.publicUrl
 }
 
-// ----- Datos del alumno y del profe (en este dispositivo) -----
+// ----- Alumno (sin cuenta: su nombre y su mejor puntaje quedan en su dispositivo) -----
 export const student = {
   get name() { return localStorage.getItem('ev-student') || '' },
   set name(v) { localStorage.setItem('ev-student', v) },
@@ -112,64 +117,131 @@ export const student = {
     if (!prev || score / total > prev.score / prev.total) {
       localStorage.setItem(`ev-best-${videoId}`, JSON.stringify({ score, total }))
     }
+    // También se guarda en la nube para que el profe lo vea (si falla, el juego sigue igual)
+    supabase.from('scores')
+      .insert({ video_id: videoId, student_name: this.name.slice(0, 24), hits: score, total })
+      .then(({ error }) => { if (error) console.warn('No se guardó el puntaje:', error.message) })
   },
 }
 
-// El código del profe no se guarda tal cual, sino "revuelto" (hash).
-// Ojo: sin servidor esto solo dificulta leerlo; la seguridad real llega con cuentas en un servidor.
-function hashPin(pin) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57
-  const s = `ev:${pin}`
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i)
-    h1 = Math.imul(h1 ^ c, 2654435761)
-    h2 = Math.imul(h2 ^ c, 1597334677)
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
-}
-
-// Migra el código guardado sin revolver por la versión anterior
-if (typeof localStorage !== 'undefined' && localStorage.getItem('ev-pin') && !localStorage.getItem('ev-pin-hash')) {
-  localStorage.setItem('ev-pin-hash', hashPin(localStorage.getItem('ev-pin')))
-  localStorage.removeItem('ev-pin')
-}
-
-const SESSION_MS = 30 * 60_000
-const MAX_TRIES = 5
-const LOCK_MS = 60_000
+// ----- Profe (cuenta con correo y contraseña creada en Supabase) -----
+const SESSION_MS = 30 * 60_000 // sin usar el panel 30 min → se cierra solo
+let state = { userId: '', name: '' }
 
 export const teacher = {
-  get hasPin() { return Boolean(localStorage.getItem('ev-pin-hash')) },
-  setPin(pin) {
-    localStorage.setItem('ev-pin-hash', hashPin(pin))
-    localStorage.removeItem('ev-pin') // versión anterior guardaba el código sin revolver
-  },
-  // Devuelve 'ok', 'wrong' o los segundos que faltan si está bloqueado por muchos intentos
-  check(pin) {
-    const lockedUntil = Number(localStorage.getItem('ev-pin-lock') || 0)
-    if (Date.now() < lockedUntil) return Math.ceil((lockedUntil - Date.now()) / 1000)
-    if (hashPin(pin) === localStorage.getItem('ev-pin-hash')) {
-      localStorage.removeItem('ev-pin-tries')
-      return 'ok'
+  get userId() { return state.userId },
+  get name() { return state.name },
+
+  // Al abrir la app: recupera la sesión guardada (si sigue activa)
+  async init() {
+    try {
+      const { data } = await supabase.auth.getSession()
+      const user = data.session?.user
+      if (!user || !sessionStorage.getItem('ev-teacher')) return
+      const name = await teacherName(user.id)
+      if (name != null) state = { userId: user.id, name }
+    } catch {
+      // Sin internet: la app abre igual, el profe entrará cuando haya conexión
     }
-    const tries = Number(localStorage.getItem('ev-pin-tries') || 0) + 1
-    if (tries >= MAX_TRIES) {
-      localStorage.setItem('ev-pin-lock', String(Date.now() + LOCK_MS))
-      localStorage.removeItem('ev-pin-tries')
-      return Math.ceil(LOCK_MS / 1000)
-    }
-    localStorage.setItem('ev-pin-tries', String(tries))
-    return 'wrong'
   },
-  // La sesión se cierra sola tras 30 minutos sin usar el panel (por si el profe olvida tocar "Salir")
+
+  // Devuelve '' si entró, o el mensaje de error
+  async login(email, password) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) {
+      if (/invalid login credentials/i.test(error.message)) return 'Correo o contraseña incorrectos.'
+      if (/rate limit|too many/i.test(error.message)) return 'Demasiados intentos. Espera un momento.'
+      return storageErrorMessage(error)
+    }
+    let name
+    try { name = await teacherName(data.user.id) } catch (err) { return storageErrorMessage(err) }
+    if (name == null) {
+      await supabase.auth.signOut()
+      return 'Esta cuenta no tiene permiso de profe.'
+    }
+    state = { userId: data.user.id, name }
+    sessionStorage.setItem('ev-teacher', String(Date.now()))
+    return ''
+  },
+
   get loggedIn() {
     const last = Number(sessionStorage.getItem('ev-teacher') || 0)
-    if (!last || Date.now() - last > SESSION_MS) { sessionStorage.removeItem('ev-teacher'); return false }
+    if (!state.userId || !last || Date.now() - last > SESSION_MS) {
+      if (state.userId || last) this.logout()
+      return false
+    }
     sessionStorage.setItem('ev-teacher', String(Date.now()))
     return true
   },
-  login() { sessionStorage.setItem('ev-teacher', String(Date.now())) },
-  logout() { sessionStorage.removeItem('ev-teacher') },
+
+  logout() {
+    const wasIn = Boolean(state.userId)
+    state = { userId: '', name: '' }
+    sessionStorage.removeItem('ev-teacher')
+    if (wasIn) supabase.auth.signOut().catch(() => {})
+  },
+}
+
+// Nombre del profe, o null si la cuenta no está en la tabla de profes
+async function teacherName(userId) {
+  const { data, error } = await supabase.from('teachers').select('name').eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return data ? data.name : null
+}
+
+// ----- Videos que quedaron guardados solo en este navegador (versión anterior) -----
+function openLocal() {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') return resolve(null)
+    const req = indexedDB.open('english-videos', 1)
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('videos', { keyPath: 'id' })
+      req.result.createObjectStore('files', { keyPath: 'id' })
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => resolve(null)
+  })
+}
+
+function localRun(db, store, mode, fn) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode)
+    const req = fn(tx.objectStore(store))
+    tx.oncomplete = () => resolve(req?.result)
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+// Solo los que tienen tarjetas (el demo vacío no cuenta)
+export async function listLocalVideos() {
+  try {
+    const db = await openLocal()
+    if (!db) return []
+    const all = await localRun(db, 'videos', 'readonly', (s) => s.getAll())
+    return all.filter((v) => v.lines?.length)
+  } catch {
+    return []
+  }
+}
+
+// Copia un video de este navegador a la nube y lo quita de aquí
+export async function uploadLocalVideo(v) {
+  const db = await openLocal()
+  const id = newId()
+  let filePath = ''
+  if (v.source === 'mp4') {
+    const rec = await localRun(db, 'files', 'readonly', (s) => s.get(v.id))
+    if (!rec?.blob) throw new Error(`"${v.title}" no tiene su archivo de video en este equipo.`)
+    filePath = await saveFile(id, new File([rec.blob], `${id}.mp4`, { type: rec.blob.type || 'video/mp4' }))
+  }
+  await saveVideo({
+    ...v,
+    id,
+    filePath,
+    title: String(v.title || 'Sin título').slice(0, 80),
+    description: String(v.description || '').slice(0, 120),
+    end: Math.min(v.end, v.start + 300),
+  })
+  await localRun(db, 'files', 'readwrite', (s) => s.delete(v.id))
+  await localRun(db, 'videos', 'readwrite', (s) => s.delete(v.id))
 }

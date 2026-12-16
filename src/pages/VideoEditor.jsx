@@ -10,7 +10,7 @@ const EMPTY = {
   title: '', description: '', source: 'youtube', youtubeId: '', start: 0, end: 60,
   lines: [], vocab: [], published: true, transcriptEn: '', transcriptEs: '',
 }
-const MAX_MB = 200
+const MAX_MB = 50 // límite del plan gratis de Supabase
 
 export default function VideoEditor({ id }) {
   const playerRef = useRef(null)
@@ -37,7 +37,7 @@ export default function VideoEditor({ id }) {
         const v = id ? await getVideo(id) : null
         if (id && !v) { if (!cancelled) setLoadState('notfound'); return }
         const d = v ?? { ...EMPTY, id: newId(), createdAt: Date.now() }
-        if (d.source === 'mp4') url = await getFileUrl(d.id)
+        if (d.source === 'mp4') url = getFileUrl(d)
         if (cancelled) return
         setDraft(d)
         setFileUrl(url)
@@ -48,7 +48,7 @@ export default function VideoEditor({ id }) {
         if (!cancelled) setLoadState(storageErrorMessage(err))
       }
     })()
-    return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
+    return () => { cancelled = true }
   }, [id])
 
   // Cambios sin guardar: pregunta antes de salir de la pantalla o cerrar la pestaña
@@ -153,7 +153,7 @@ export default function VideoEditor({ id }) {
     const f = e.target.files?.[0]
     if (!f) return
     if (f.size > MAX_MB * 1024 * 1024) { setErrors([`El archivo pesa más de ${MAX_MB} MB.`]); return }
-    if (fileUrl) URL.revokeObjectURL(fileUrl)
+    if (fileUrl.startsWith('blob:')) URL.revokeObjectURL(fileUrl)
     setFile(f)
     setFileUrl(URL.createObjectURL(f))
     update({ source: 'mp4', title: draft.title || f.name.replace(/\.[^.]+$/, '') })
@@ -181,6 +181,7 @@ export default function VideoEditor({ id }) {
     if (!lines.length) errs.push('Pega la transcripción del video y toca "Crear tarjetas".')
     if (lines.some((l) => l.start == null)) errs.push('Hay subtítulos sin tiempo.')
     else if (new Set(lines.map((l) => l.start)).size < lines.length) errs.push('Dos frases tienen el mismo tiempo: borra una.')
+    if (draft.end - draft.start > 300) errs.push('El video puede durar máximo 5 minutos (300 s). Cambia "Empieza" y "Termina".')
     if (lines.some((l) => l.start != null && (l.start < draft.start || l.start >= draft.end))) errs.push(`Hay frases fuera del minuto elegido (${draft.start}–${draft.end} s).`)
     setErrors(errs)
     if (errs.length) return
@@ -198,10 +199,11 @@ export default function VideoEditor({ id }) {
 
     setSaving(true)
     try {
-      if (file) await saveFile(draft.id, file)
-      const record = { ...draft, lines: timed, vocab, title: draft.title.trim() }
+      const filePath = draft.source === 'mp4' && file ? await saveFile(draft.id, file) : draft.filePath
+      const record = { ...draft, filePath, lines: timed, vocab, title: draft.title.trim(), description: draft.description.trim() }
       await saveVideo(record)
       setDraft(record)
+      setFile(null)
       setSaved(true)
       setDirty(false)
       if (!id) {

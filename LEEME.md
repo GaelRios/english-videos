@@ -5,7 +5,7 @@ Diseño estilo cómic y responsivo (celular, tablet y computadora).
 
 ## Dos usuarios
 
-**🧑‍🏫 Profe** (la primera vez crea su propio código; después entra con él. 5 intentos fallidos bloquean 1 minuto y la sesión se cierra sola tras 30 min sin uso):
+**🧑‍🏫 Profe** (entra con su correo y contraseña; la sesión se cierra sola tras 30 min sin uso):
 - Sube videos con un enlace de YouTube o un archivo MP4.
 - Elige el minuto que se muestra (segundo de inicio y de fin).
 - Pega la **transcripción real del video**. En YouTube: *…más → Mostrar transcripción*, luego Ctrl+A y Ctrl+C en la página y pegar en la app: la app toma solo los subtítulos.
@@ -31,20 +31,26 @@ npm run dev      # desarrollo en http://localhost:5173
 npm run build    # genera dist/ para publicar (Netlify, Vercel, GitHub Pages)
 ```
 
-## Importante: dónde se guardan los datos
+## Dónde se guardan los datos
 
-En este prototipo los videos se guardan **en el navegador** (IndexedDB), así que lo que sube el profe
-solo lo ve quien use ese mismo navegador y dispositivo. Sirve para la demostración.
-Para que el profe suba desde su computadora y los alumnos vean desde sus celulares hace falta un servidor
-(por ejemplo Supabase o Firebase): solo hay que cambiar `src/lib/db.js`, el resto de la app no cambia.
-El código del profe tampoco es un inicio de sesión seguro; con el servidor se cambia por cuentas reales.
+Todo vive en **Supabase** (base de datos en la nube), así que lo que sube el profe desde su computadora
+lo ven los alumnos en cualquier celular:
+
+- `supabase/schema.sql` crea las tablas (`teachers`, `videos`, `scores`) y sus reglas de seguridad:
+  los alumnos solo leen videos publicados y guardan su puntaje; solo una cuenta de profe crea o cambia videos.
+- `supabase/agregar-profe.sql` da permiso de profe a una cuenta creada en Supabase → Authentication → Add user.
+- `src/lib/supabase.js` tiene la dirección del proyecto y su clave **publishable** (es pública).
+  Nunca pongas ahí la clave *secret* / *service_role*.
+- Si una computadora tenía videos de la versión anterior (guardados solo en el navegador),
+  el panel del profe muestra el botón **Subirlos a la nube**.
 
 ## Estructura
 
 ```
 src/
 ├── App.jsx                       encabezado y rutas
-├── lib/db.js                     videos, archivos, puntajes, código del profe
+├── lib/db.js                     videos, archivos, puntajes y cuenta del profe (Supabase)
+├── lib/supabase.js               conexión con Supabase
 ├── lib/router.js                 navegación (#/ruta)
 ├── lib/youtube.js                leer enlaces de YouTube
 ├── pages/Home.jsx                elegir usuario
@@ -56,6 +62,5 @@ src/
 ├── components/SubtitleCard(s).jsx
 ├── components/Controls.jsx
 ├── components/Game.jsx           juego
-├── lib/transcript.js             lee la transcripción de YouTube / .srt / .vtt y elige palabras importantes
-└── data/lesson.json              video de ejemplo inicial (sin subtítulos: el profe pega los reales)
+└── lib/transcript.js             lee la transcripción de YouTube / .srt / .vtt y elige palabras importantes
 ```

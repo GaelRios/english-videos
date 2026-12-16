@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { go } from '../lib/router'
-import { deleteVideo, listVideos, saveVideo, storageErrorMessage, teacher } from '../lib/db'
+import { deleteVideo, listLocalVideos, listVideos, saveVideo, storageErrorMessage, uploadLocalVideo } from '../lib/db'
 import { thumbnail } from '../lib/youtube'
 import Icon from '../components/Icon'
 
@@ -8,18 +8,33 @@ export default function TeacherDashboard() {
   const [videos, setVideos] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [newPin, setNewPin] = useState('')
-  const [pinSaved, setPinSaved] = useState(false)
+  const [local, setLocal] = useState([])
+  const [moving, setMoving] = useState(false)
 
   const load = () => {
     setError('')
-    return listVideos().then(setVideos).catch((err) => setError(storageErrorMessage(err)))
+    return listVideos({ mine: true }).then(setVideos).catch((err) => setError(storageErrorMessage(err)))
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    listLocalVideos().then(setLocal)
+  }, [])
+
+  // Pasa a la nube los videos que la versión anterior guardó solo en este navegador
+  async function moveLocal() {
+    setMoving(true)
+    setError('')
+    for (const v of local) {
+      try { await uploadLocalVideo(v) } catch (err) { setError(`No se pudo subir "${v.title}": ${storageErrorMessage(err)}`); break }
+    }
+    setLocal(await listLocalVideos())
+    setMoving(false)
+    load()
+  }
 
   async function remove(v) {
     if (!window.confirm(`¿Borrar "${v.title}"? Esta acción no se puede deshacer.`)) return
-    try { await deleteVideo(v.id) } catch (err) { setError(storageErrorMessage(err)); return }
+    try { await deleteVideo(v) } catch (err) { setError(storageErrorMessage(err)); return }
     load()
   }
 
@@ -31,14 +46,6 @@ export default function TeacherDashboard() {
     setNotice('')
     try { await saveVideo({ ...v, published: !v.published }) } catch (err) { setError(storageErrorMessage(err)); return }
     load()
-  }
-
-  function changePin(e) {
-    e.preventDefault()
-    if (newPin.length < 4) return
-    teacher.setPin(newPin)
-    setNewPin('')
-    setPinSaved(true)
   }
 
   return (
@@ -53,6 +60,17 @@ export default function TeacherDashboard() {
         <div className="notice-error" role="alert">
           <p>{error}</p>
           <button type="button" className="btn btn-white sm" onClick={load}>Intentar otra vez</button>
+        </div>
+      )}
+      {local.length > 0 && (
+        <div className="notice-info" role="status">
+          <p>
+            Hay <b>{local.length}</b> {local.length === 1 ? 'video guardado' : 'videos guardados'} solo en esta computadora
+            (de antes de usar la nube). Súbelos para que los alumnos los vean en cualquier celular.
+          </p>
+          <button type="button" className="btn btn-yellow sm" onClick={moveLocal} disabled={moving}>
+            <Icon name="upload" size={16} /> {moving ? 'Subiendo…' : 'Subirlos a la nube'}
+          </button>
         </div>
       )}
       <div className="page-head">
@@ -97,16 +115,6 @@ export default function TeacherDashboard() {
           </li>
         ))}
       </ul>
-
-      <form className="panel-box pin-box" onSubmit={changePin}>
-        <h3><Icon name="lock" /> Código del profe</h3>
-        <p className="meta">Cámbialo para que los alumnos no entren al panel.</p>
-        <div className="row">
-          <input value={newPin} onChange={(e) => { setNewPin(e.target.value); setPinSaved(false) }} placeholder="Nuevo código (mín. 4)" inputMode="numeric" />
-          <button type="submit" className="btn btn-white" disabled={newPin.length < 4}>Guardar</button>
-        </div>
-        {pinSaved && <p className="ok-text"><Icon name="check" size={18} /> Código cambiado</p>}
-      </form>
     </div>
   )
 }

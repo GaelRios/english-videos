@@ -26,7 +26,7 @@ function resolve(path) {
   if ((p = match('/ver/:id', path))) return { zone: 'student', page: <Watch key={p.id} id={p.id} /> }
 
   if (path === '/profe' || path.startsWith('/profe/')) {
-    // Sin código del profe: vuelve a la pantalla de inicio
+    // Sin sesión de profe: vuelve a la pantalla de inicio
     if (!teacher.loggedIn) return { zone: 'home', page: <Home /> }
     if (path === '/profe') return { zone: 'teacher', page: <TeacherDashboard /> }
     if (path === '/profe/nuevo') return { zone: 'teacher', page: <VideoEditor key="new" /> }
@@ -55,7 +55,7 @@ export default function App() {
         </button>
         {(isTeacher || zone === 'student') && (
           <div className="user-chip">
-            <span className="user-name"><Icon name={isTeacher ? 'teacher' : 'user'} /> {isTeacher ? 'Profe' : student.name || 'Alumno'}</span>
+            <span className="user-name"><Icon name={isTeacher ? 'teacher' : 'user'} /> {isTeacher ? teacher.name || 'Profe' : student.name || 'Alumno'}</span>
             <button type="button" className="btn btn-white sm" onClick={isTeacher ? logout : () => go('/')}>
               {isTeacher ? <><Icon name="logout" size={16} /> Salir</> : 'Cambiar'}
             </button>

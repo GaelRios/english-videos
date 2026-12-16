@@ -31,13 +31,13 @@ export default function Watch({ id, preview = false }) {
         const v = await getVideo(id)
         // Un video oculto solo lo puede ver el profe desde su panel
         const visible = v && (v.published || preview)
-        if (visible && v.source === 'mp4') url = await getFileUrl(v.id)
+        if (visible && v.source === 'mp4') url = getFileUrl(v)
         if (!cancelled) setVideo(visible ? { ...v, mp4: url } : null)
       } catch (err) {
         if (!cancelled) setLoadError(storageErrorMessage(err))
       }
     })()
-    return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
+    return () => { cancelled = true }
   }, [id, preview, attempt])
 
   const backTo = preview ? '/profe' : '/videos'
