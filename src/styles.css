@@ -448,3 +448,67 @@ input:focus, textarea:focus { outline: none; box-shadow: 0 0 0 4px var(--yellow)
 .game-word.phrase { font-size: clamp(1.2rem, 4.5vw, 1.7rem); line-height: 1.25; }
 .reveal-word { font-family: var(--display); font-weight: 800; font-size: 2.2rem; }
 kbd { display: inline-block; padding: 0 5px; border: 2px solid var(--ink); border-radius: 5px; background: #fff; font: inherit; font-size: 0.8em; font-weight: 900; box-shadow: 0 1px 0 var(--ink); }
+
+/* ---------- Juego: instrucciones y animaciones ---------- */
+.q-count { font-family: var(--display); font-weight: 800; font-size: 1rem; white-space: nowrap; }
+.howto-box {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  background: var(--cream); border: 2px solid var(--ink); border-radius: 16px; padding: 10px 12px;
+  animation: slide-in 0.35s both;
+}
+.howto-emoji { font-size: 2.2rem; line-height: 1; animation: wiggle 2.4s ease-in-out infinite; }
+.howto-text { flex: 1; min-width: 0; }
+.howto-text h3 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 1.35rem; line-height: 1.1; color: var(--purple); }
+.howto-text ol { margin: 4px 0 0; padding-left: 1.2em; font-weight: 800; font-size: 0.95rem; color: #444; }
+@keyframes wiggle { 0%, 100% { rotate: 0deg; } 10% { rotate: -12deg; } 20% { rotate: 10deg; } 30% { rotate: 0deg; } }
+
+.option {
+  display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 14px;
+  animation: pop-in 0.4s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(0.15s + var(--i, 0) * 0.08s);
+  transition: scale 0.12s, background 0.2s;
+}
+.option:not(.correct):not(.wrong):hover:not(:disabled) { scale: 1.03; background: var(--soft); }
+.opt-letter {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--purple); color: var(--white); border: 2px solid var(--ink); font-family: var(--display); font-size: 1.1rem;
+}
+.option.correct { animation: bounce 0.5s; }
+.option.correct .opt-letter { background: var(--white); color: var(--green); }
+.option.wrong .opt-letter { background: var(--white); color: var(--red); }
+@keyframes pop-in { from { scale: 0.6; opacity: 0; } }
+@keyframes bounce { 30% { scale: 1.08; } 60% { scale: 0.97; } }
+.token { animation: pop-in 0.35s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i, 0) * 0.05s); transition: scale 0.12s; }
+.token:hover:not(:disabled) { scale: 1.06; }
+.token.placed { animation: pop-in 0.25s both; }
+.game-word, .blank-line { animation: pop-in 0.4s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: 0.1s; }
+
+.feedback-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 70px; width: 100%; }
+.feedback-row .feedback { margin: 0; }
+.buddy { flex: none; animation: float 2.6s ease-in-out infinite; }
+.buddy-happy { animation: jump 0.6s cubic-bezier(.2, 1.6, .4, 1) 2; }
+.buddy-sad { animation: shake 0.4s; filter: saturate(0.6); }
+@keyframes float { 50% { translate: 0 -5px; } }
+@keyframes jump { 40% { translate: 0 -18px; rotate: -8deg; } }
+.star-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.star-burst i {
+  position: absolute; color: var(--yellow); filter: drop-shadow(0 1px 0 var(--ink));
+  margin: -11px 0 0 -11px; animation: burst 0.8s ease-out forwards;
+}
+@keyframes burst {
+  from { transform: rotate(var(--a)) translateY(0) scale(0.4); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-80px) scale(1.1); opacity: 0; }
+}
+.next-btn { animation: pop-in 0.35s cubic-bezier(.2, 1.5, .4, 1) both, nudge 1.4s 0.8s ease-in-out infinite; }
+@keyframes nudge { 50% { translate: 4px 0; } }
+
+.game-intro { gap: 12px; padding: 24px 18px; }
+.game-intro .buddy { animation: jump 0.7s cubic-bezier(.2, 1.6, .4, 1) infinite alternate; }
+.intro-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; max-width: 380px; }
+.intro-list li {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left;
+  background: var(--soft); border: 2px solid var(--ink); border-radius: 14px; font-weight: 900;
+  animation: slide-in 0.4s both; animation-delay: calc(0.2s + var(--i) * 0.1s);
+}
+.intro-list li span { font-size: 1.5rem; }
+.start-btn { animation: pulse 1.4s infinite; }
+.stars-row span { animation: pop-in 0.4s cubic-bezier(.2, 1.6, .4, 1) both; animation-delay: calc(0.3s + var(--i, 0) * 0.12s); }

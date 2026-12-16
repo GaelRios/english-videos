@@ -4,6 +4,7 @@ import { student } from '../lib/db'
 import { importantWords } from '../lib/transcript'
 import Icon from './Icon'
 import { Medal } from './Illustrations'
+import { LogoMark } from './Logo'
 
 const shuffle = (arr) => {
   const a = [...arr]
@@ -30,8 +31,18 @@ function vocabDistractors(vocab, item, key, n) {
 const WORD_TOKEN = /^([A-Za-z][A-Za-z']*)[.,!?;:]*$/
 const cleanWord = (token) => token.match(WORD_TOKEN)?.[1] ?? ''
 
-const PRAISE = ['¡Muy bien!', '¡Genial!', '¡Eres una estrella!', '¡Excelente!', '¡Súper!']
-const PRAISE_EN = ['Great job!', 'Awesome!', 'Super!', 'Well done!', 'Fantastic!']
+const PRAISE = ['Great job!', 'Awesome!', 'You are a star!', 'Excellent!', 'Super!']
+
+// Instrucciones de cada tipo de pregunta: título, pasos cortos y un emoji que lo representa
+const HOW = {
+  meaning: { emoji: '🤔', title: 'What does it mean?', steps: ['Read the English word.', 'Tap the right meaning.'] },
+  word: { emoji: '💬', title: 'Say it in English!', steps: ['Read the word.', 'Tap the same word in English.'] },
+  listen: { emoji: '👂', title: 'Listen and choose', steps: ['Tap the big speaker to listen.', 'Tap the word you hear.'] },
+  phrase: { emoji: '📖', title: 'What does it mean?', steps: ['Read the sentence from the video.', 'Tap the right translation.'] },
+  blank: { emoji: '✏️', title: 'Fill in the blank', steps: ['Read the sentence.', 'Tap the missing word.'] },
+  order: { emoji: '🧩', title: 'Put the words in order', steps: ['Tap the words in the right order.', 'Tap a word again to take it out.', 'Tap “Check”.'] },
+}
+const howText = (type) => `${HOW[type].title}. ${HOW[type].steps.join(' ')}`
 
 /**
  * Crea las preguntas solo con lo que dice el video:
@@ -133,11 +144,13 @@ function buildQuestions(video) {
   return qs
 }
 
-function Confetti() {
-  const pieces = useMemo(() => Array.from({ length: 40 }, (_, i) => ({
+const CONFETTI_COLORS = ['#e63e62', '#ffd84d', '#3b8beb', '#1fa463', '#8b6cf0', '#ff9f43']
+
+function Confetti({ count = 40 }) {
+  const pieces = useMemo(() => Array.from({ length: count }, (_, i) => ({
     left: Math.random() * 100, delay: Math.random() * 0.8, dur: 1.6 + Math.random() * 1.2,
-    color: ['#e8222b', '#ffd23f', '#1546c2', '#2fbf71', '#ffffff'][i % 5], rot: Math.random() * 360,
-  })), [])
+    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length], rot: Math.random() * 360,
+  })), [count])
   return (
     <div className="confetti" aria-hidden="true">
       {pieces.map((p, i) => (
@@ -147,9 +160,58 @@ function Confetti() {
   )
 }
 
+// Estrellitas que saltan al acertar
+function StarBurst() {
+  return (
+    <div className="star-burst" aria-hidden="true">
+      {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ '--a': `${i * 45}deg` }}><Icon name="star" size={22} /></i>)}
+    </div>
+  )
+}
+
+// Mascota (la tele del logo) que reacciona: 'idle', 'happy' o 'sad'
+function Buddy({ mood }) {
+  return <div className={`buddy buddy-${mood}`} aria-hidden="true"><LogoMark size={64} /></div>
+}
+
+// Explicación de la pregunta: emoji, título, pasos numerados y botón para escucharla
+function HowTo({ type }) {
+  const how = HOW[type]
+  return (
+    <div className="howto-box">
+      <span className="howto-emoji" aria-hidden="true">{how.emoji}</span>
+      <div className="howto-text">
+        <h3>{how.title}</h3>
+        <ol>{how.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+      </div>
+      <button type="button" className="icon-btn" aria-label="Listen to the instructions" title="Listen" onClick={() => speak(howText(type), 0.9)}><Icon name="speaker" /></button>
+    </div>
+  )
+}
+
+// Pantalla de inicio del juego: qué se va a hacer
+function Intro({ questions, onStart }) {
+  const types = [...new Set(questions.map((q) => q.type))]
+  return (
+    <div className="game game-intro">
+      <Buddy mood="idle" />
+      <h2 className="game-big">Let’s play!</h2>
+      <p className="game-ask">{questions.length} questions about this video. Get a star for each right answer!</p>
+      <ul className="intro-list">
+        {types.map((t, i) => (
+          <li key={t} style={{ '--i': i }}><span aria-hidden="true">{HOW[t].emoji}</span> {HOW[t].title}</li>
+        ))}
+      </ul>
+      <p className="meta">Tip: tap <Icon name="speaker" size={16} /> to hear the instructions.</p>
+      <button type="button" className="btn btn-yellow big start-btn" onClick={onStart}><Icon name="play" /> Start!</button>
+    </div>
+  )
+}
+
 export default function Game({ video, onBack, active = true }) {
   const [round, setRound] = useState(0)
   const questions = useMemo(() => buildQuestions(video), [video, round])
+  const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
   const [picked, setPicked] = useState(null) // respuesta elegida (o 'checked' para ordenar)
   const [built, setBuilt] = useState([]) // índices elegidos en "ordenar"
@@ -162,8 +224,8 @@ export default function Game({ video, onBack, active = true }) {
 
   // "Escucha y elige": dice la palabra al aparecer
   useEffect(() => {
-    if (active && q?.type === 'listen') { const t = setTimeout(() => speak(q.item.word, 0.75), 300); return () => clearTimeout(t) }
-  }, [q, active])
+    if (started && active && q?.type === 'listen') { const t = setTimeout(() => speak(q.item.word, 0.75), 400); return () => clearTimeout(t) }
+  }, [q, active, started])
 
   useEffect(() => {
     if (done) {
@@ -175,7 +237,7 @@ export default function Game({ video, onBack, active = true }) {
   function grade(ok) {
     setResults((r) => [...r, ok])
     setStreak((s) => (ok ? s + 1 : 0))
-    if (ok) speak(PRAISE_EN[Math.floor(Math.random() * PRAISE_EN.length)], 0.95)
+    if (ok) speak(PRAISE[Math.floor(Math.random() * PRAISE.length)], 0.95)
   }
 
   function choose(opt) {
@@ -205,8 +267,10 @@ export default function Game({ video, onBack, active = true }) {
   }
 
   if (!questions.length) {
-    return <div className="game"><p className="game-ask">Este video todavía no tiene juego.</p></div>
+    return <div className="game"><p className="game-ask">This video has no game yet.</p></div>
   }
+
+  if (!started) return <Intro questions={questions} onStart={() => setStarted(true)} />
 
   if (done) {
     const ratio = hits / questions.length
@@ -215,16 +279,17 @@ export default function Game({ video, onBack, active = true }) {
       <div className="game game-end" aria-live="polite">
         {ratio >= 0.5 && <Confetti />}
         <Medal tier={tier} perfect={ratio === 1} />
-        <h2 className="game-big">{ratio === 1 ? '¡PERFECTO!' : ratio >= 0.5 ? '¡MUY BIEN!' : '¡BUEN INTENTO!'}</h2>
+        <h2 className="game-big">{ratio === 1 ? 'PERFECT!' : ratio >= 0.5 ? 'WELL DONE!' : 'GOOD TRY!'}</h2>
         <p className="game-ask">
-          {student.name ? `${student.name}, a` : 'A'}certaste <b>{hits}</b> de <b>{questions.length}</b>
+          {student.name ? `${student.name}, you` : 'You'} got <b>{hits}</b> out of <b>{questions.length}</b> right
         </p>
         <div className="stars-row" aria-hidden="true">
-          {questions.map((_, i) => <span key={i} className={results[i] ? 'on' : ''}><Icon name="star" size={30} /></span>)}
+          {questions.map((_, i) => <span key={i} className={results[i] ? 'on' : ''} style={{ '--i': i }}><Icon name="star" size={30} /></span>)}
         </div>
+        {ratio < 1 && <p className="meta">Play again to get all the stars!</p>}
         <div className="end-actions">
-          <button type="button" className="btn btn-red big" onClick={restart}><Icon name="again" /> Jugar otra vez</button>
-          <button type="button" className="btn btn-white big" onClick={onBack}><Icon name="chat" /> Ver subtítulos</button>
+          <button type="button" className="btn btn-red big" onClick={restart}><Icon name="again" /> Play again</button>
+          <button type="button" className="btn btn-white big" onClick={onBack}><Icon name="chat" /> Subtitles</button>
         </div>
       </div>
     )
@@ -232,68 +297,64 @@ export default function Game({ video, onBack, active = true }) {
 
   const answered = picked !== null
   const ok = answered && (q.type === 'order' ? results[results.length - 1] : picked === q.answer)
+  const mood = !answered ? 'idle' : ok ? 'happy' : 'sad'
 
   return (
     <div className="game">
       <div className="game-top">
-        <div className="game-bar" aria-label={`Pregunta ${step + 1} de ${questions.length}`}>
-          <span style={{ width: `${(step / questions.length) * 100}%` }} />
+        <span className="q-count">Question {step + 1} / {questions.length}</span>
+        <div className="game-bar" aria-hidden="true">
+          <span style={{ width: `${((step + (answered ? 1 : 0)) / questions.length) * 100}%` }} />
         </div>
-        <span className={`streak ${streak >= 2 ? 'is-on' : ''}`} aria-label={`Racha de ${streak}`}><Icon name="flame" /> {streak}</span>
+        <span className={`streak ${streak >= 2 ? 'is-on' : ''}`} aria-label={`Streak: ${streak}`} title="Right answers in a row"><Icon name="flame" /> {streak}</span>
       </div>
 
       <div key={step} className="game-card">
+        <HowTo type={q.type} />
+
         {q.type === 'meaning' && (
           <>
-            <p className="game-ask">¿Qué significa?</p>
             <div className="game-emoji" aria-hidden="true">{q.item.emoji}</div>
             <p className="game-word"><span lang="en">{q.item.word}</span>
-              <button type="button" className="icon-btn" aria-label="Escuchar" onClick={() => speak(q.item.word, 0.75)}><Icon name="speaker" /></button></p>
+              <button type="button" className="icon-btn" aria-label="Listen" onClick={() => speak(q.item.word, 0.75)}><Icon name="speaker" /></button></p>
           </>
         )}
         {q.type === 'word' && (
           <>
-            <p className="game-ask">¿Cómo se dice en inglés?</p>
             <div className="game-emoji" aria-hidden="true">{q.item.emoji}</div>
-            <p className="game-word">{q.item.meaning}</p>
+            <p className="game-word" lang="es">{q.item.meaning}</p>
           </>
         )}
         {q.type === 'listen' && (
           <>
-            <p className="game-ask">Escucha y elige</p>
-            <button type="button" className="listen-btn" aria-label="Escuchar otra vez" onClick={() => speak(q.item.word, 0.75)}><Icon name="speaker" size={56} /></button>
+            <button type="button" className="listen-btn" aria-label="Listen again" onClick={() => speak(q.item.word, 0.75)}><Icon name="speaker" size={56} /></button>
             <div className="game-emoji small" aria-hidden="true">{answered ? (q.item.emoji || <span lang="en" className="reveal-word">{q.item.word}</span>) : <span className="mystery">?</span>}</div>
           </>
         )}
         {q.type === 'phrase' && (
-          <>
-            <p className="game-ask">¿Qué significa esta frase?</p>
-            <p className="game-word phrase"><span lang="en">{q.line.en}</span>
-              <button type="button" className="icon-btn" aria-label="Escuchar" onClick={() => speak(q.line.en, 0.8)}><Icon name="speaker" /></button></p>
-          </>
+          <p className="game-word phrase"><span lang="en">{q.line.en}</span>
+            <button type="button" className="icon-btn" aria-label="Listen" onClick={() => speak(q.line.en, 0.8)}><Icon name="speaker" /></button></p>
         )}
         {q.type === 'blank' && (
           <>
-            <p className="game-ask">Completa la frase</p>
             <p className="blank-line" lang="en">
               {q.before} <span className={`blank ${answered ? (ok ? 'good' : 'bad') : ''}`}>{answered ? q.raw : '____'}</span> {q.after}
             </p>
-            <p className="hint-es">{q.line.es}</p>
+            {q.line.es && <p className="hint-es" lang="es">{q.line.es}</p>}
           </>
         )}
         {q.type === 'order' && (
           <>
-            <p className="game-ask">Ordena la frase</p>
-            <p className="hint-es">{q.line.es}</p>
+            {q.line.es && <p className="hint-es" lang="es">{q.line.es}</p>}
             <div className={`order-slot ${answered ? (ok ? 'good' : 'bad') : ''}`} lang="en">
-              {built.length === 0 && <span className="slot-hint">Toca las palabras en orden</span>}
+              {built.length === 0 && <span className="slot-hint">Your sentence goes here</span>}
               {built.map((k, i) => (
                 <button key={i} type="button" className="token placed" disabled={answered} onClick={() => setBuilt((b) => b.filter((_, j) => j !== i))}>{q.tokens[k]}</button>
               ))}
             </div>
             <div className="order-pool" lang="en">
-              {q.mixed.map(({ t, k }) => (
-                <button key={k} type="button" className="token" disabled={answered || built.includes(k)} onClick={() => setBuilt((b) => [...b, k])}>{t}</button>
+              {q.mixed.map(({ t, k }, i) => (
+                <button key={k} type="button" className="token" style={{ '--i': i }} disabled={answered || built.includes(k)} onClick={() => setBuilt((b) => [...b, k])}>{t}</button>
               ))}
             </div>
             {answered && !ok && <p className="correct-was"><Icon name="check" size={20} /> {q.line.en}</p>}
@@ -302,14 +363,14 @@ export default function Game({ video, onBack, active = true }) {
 
         {q.options && (
           <div className="game-options">
-            {q.options.map((opt) => {
+            {q.options.map((opt, i) => {
               let cls = 'option'
               if (answered && opt === q.answer) cls += ' correct'
               else if (picked === opt) cls += ' wrong'
               return (
-                <button key={opt} type="button" className={cls} onClick={() => choose(opt)} disabled={answered && opt !== picked && opt !== q.answer}
+                <button key={opt} type="button" className={cls} style={{ '--i': i }} onClick={() => choose(opt)} disabled={answered && opt !== picked && opt !== q.answer}
                   lang={q.type === 'meaning' || q.type === 'phrase' ? 'es' : 'en'}>
-                  {opt}
+                  <span className="opt-letter" aria-hidden="true">{'ABC'[i]}</span> {opt}
                 </button>
               )
             })}
@@ -317,14 +378,19 @@ export default function Game({ video, onBack, active = true }) {
         )}
       </div>
 
-      <p className={`feedback ${answered ? (ok ? 'good' : 'bad') : ''}`} aria-live="polite">
-        {answered && (ok ? PRAISE[step % PRAISE.length] : '¡Casi! Mira la respuesta')}
-      </p>
+      <div className="feedback-row">
+        <Buddy mood={mood} />
+        <p className={`feedback ${answered ? (ok ? 'good' : 'bad') : ''}`} aria-live="polite">
+          {!answered && (q.type === 'order' ? 'Build the sentence!' : 'Choose an answer!')}
+          {answered && (ok ? PRAISE[step % PRAISE.length] : 'Almost! Look at the right answer.')}
+        </p>
+        {answered && ok && <StarBurst />}
+      </div>
 
       {q.type === 'order' && !answered && (
-        <button type="button" className="btn btn-yellow big" onClick={checkOrder} disabled={built.length !== q.tokens.length}><Icon name="check" /> Comprobar</button>
+        <button type="button" className="btn btn-yellow big" onClick={checkOrder} disabled={built.length !== q.tokens.length}><Icon name="check" /> Check</button>
       )}
-      {answered && <button type="button" className="btn btn-red big" onClick={next}>{step + 1 < questions.length ? 'Siguiente' : 'Ver resultado'} <Icon name="next" /></button>}
+      {answered && <button type="button" className="btn btn-red big next-btn" onClick={next}>{step + 1 < questions.length ? 'Next' : 'See my stars'} <Icon name="next" /></button>}
     </div>
   )
 }

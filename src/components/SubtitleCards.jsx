@@ -2,7 +2,7 @@ import SubtitleCard from './SubtitleCard'
 
 export default function SubtitleCards({ lines, activeIndex, showSpanish, onSelect, onRepeat }) {
   return (
-    <ol className="cards" aria-label="Subtítulos del video">
+    <ol className="cards" aria-label="Video subtitles">
       {lines.map((line, i) => (
         <SubtitleCard
           key={i}

@@ -8,18 +8,18 @@ const RATES = [
 
 export default function Controls({ showSpanish, onToggleSpanish, rate, onRate }) {
   return (
-    <div className="controls" role="toolbar" aria-label="Controles">
+    <div className="controls" role="toolbar" aria-label="Controls">
       <button type="button" className={`btn ${showSpanish ? 'btn-red' : 'btn-white'}`} aria-pressed={showSpanish} onClick={onToggleSpanish}>
-        <Icon name={showSpanish ? 'eye' : 'eyeOff'} /> {showSpanish ? 'Español: Sí' : 'Español: No'}
+        <Icon name={showSpanish ? 'eye' : 'eyeOff'} /> {showSpanish ? 'Spanish: ON' : 'Spanish: OFF'}
       </button>
-      <div className="speed" role="group" aria-label="Velocidad del video">
+      <div className="speed" role="group" aria-label="Video speed">
         {RATES.map((r) => (
           <button
             key={r.value}
             type="button"
             className={`btn ${rate === r.value ? 'btn-yellow' : 'btn-white'}`}
             aria-pressed={rate === r.value}
-            aria-label={`Velocidad ${r.label}`}
+            aria-label={`Speed ${r.label}`}
             onClick={() => onRate(r.value)}
           >
             {r.label}

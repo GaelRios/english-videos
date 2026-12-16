@@ -62,19 +62,19 @@ export default function Watch({ id, preview = false }) {
   if (loadError) {
     return (
       <div className="page empty" role="alert">
-        <p className="empty-title">No se pudo abrir el video</p>
+        <p className="empty-title">We couldn’t open this video</p>
         <p>{loadError}</p>
-        <button type="button" className="btn btn-yellow big" onClick={() => setAttempt((a) => a + 1)}>Intentar otra vez</button>
+        <button type="button" className="btn btn-yellow big" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
       </div>
     )
   }
-  if (video === undefined) return <div className="page"><p className="empty">Cargando…</p></div>
+  if (video === undefined) return <div className="page"><p className="empty">Loading…</p></div>
   if (video === null) {
     return (
       <div className="page empty">
-        <p className="empty-title">Este video no está disponible</p>
-        <p>Puede que lo hayan quitado o que todavía no esté publicado.</p>
-        <button type="button" className="btn btn-yellow big" onClick={() => go(backTo)}>{preview ? 'Volver a mis videos' : 'Ver todos los videos'}</button>
+        <p className="empty-title">This video isn’t available</p>
+        <p>It may have been removed or it isn’t published yet.</p>
+        <button type="button" className="btn btn-yellow big" onClick={() => go(backTo)}>{preview ? 'Back to my videos' : 'See all videos'}</button>
       </div>
     )
   }
@@ -100,7 +100,7 @@ export default function Watch({ id, preview = false }) {
   return (
     <div className="page">
       <div className="watch-head">
-        <button type="button" className="btn btn-white" onClick={() => go(backTo)} aria-label="Volver"><Icon name="back" /></button>
+        <button type="button" className="btn btn-white" onClick={() => go(backTo)} aria-label="Back"><Icon name="back" /></button>
         <h2 className="watch-title">{video.title}</h2>
       </div>
 
@@ -109,13 +109,13 @@ export default function Watch({ id, preview = false }) {
           <div className="sticker" aria-hidden="true">WATCH!</div>
           <VideoPlayer ref={playerRef} video={video} onTime={onTime} onPlayingChange={onPlaying}>
             {ended && (
-              <div className="end-screen" role="dialog" aria-label="Terminó el video">
+              <div className="end-screen" role="dialog" aria-label="The video is over">
                 <div>
-                  <p className="end-pow">¡Lo lograste!</p>
-                  <h2>¡Terminaste el video!</h2>
+                  <p className="end-pow">You did it!</p>
+                  <h2>You finished the video!</h2>
                   <div className="end-actions">
-                    {tab !== 'game' && <button type="button" className="btn btn-yellow big" onClick={() => openTab('game')}><Icon name="game" /> ¡A jugar!</button>}
-                    <button type="button" className="btn btn-white big" onClick={replay}><Icon name="again" /> Otra vez</button>
+                    {tab !== 'game' && <button type="button" className="btn btn-yellow big" onClick={() => openTab('game')}><Icon name="game" /> Let’s play!</button>}
+                    <button type="button" className="btn btn-white big" onClick={replay}><Icon name="again" /> Watch again</button>
                   </div>
                 </div>
               </div>
@@ -132,7 +132,7 @@ export default function Watch({ id, preview = false }) {
                     {showSpanish && <p className="bubble-es" lang="es">{current.es}</p>}
                   </div>
                 ) : (
-                  <p className="bubble-wait"><Icon name="play" size={18} /> Dale <b>play</b> al video para empezar</p>
+                  <p className="bubble-wait"><Icon name="play" size={18} /> Press <b>play</b> to start the video</p>
                 )}
               </div>
               <Controls
@@ -146,9 +146,9 @@ export default function Watch({ id, preview = false }) {
         </section>
 
         <section className="panel">
-          <nav className="tabs" aria-label="Secciones">
-            <button type="button" className={`tab ${tab === 'video' ? 'is-on' : ''}`} onClick={() => openTab('video')}><Icon name="chat" /> Subtítulos</button>
-            <button type="button" className={`tab ${tab === 'game' ? 'is-on' : ''}`} onClick={() => openTab('game')}><Icon name="game" /> Juego</button>
+          <nav className="tabs" aria-label="Sections">
+            <button type="button" className={`tab ${tab === 'video' ? 'is-on' : ''}`} onClick={() => openTab('video')}><Icon name="chat" /> Subtitles</button>
+            <button type="button" className={`tab ${tab === 'game' ? 'is-on' : ''}`} onClick={() => openTab('game')}><Icon name="game" /> Game</button>
           </nav>
           {tab === 'video' && (
             <SubtitleCards

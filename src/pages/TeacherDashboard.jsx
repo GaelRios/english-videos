@@ -25,7 +25,7 @@ export default function TeacherDashboard() {
     setMoving(true)
     setError('')
     for (const v of local) {
-      try { await uploadLocalVideo(v) } catch (err) { setError(`No se pudo subir "${v.title}": ${storageErrorMessage(err)}`); break }
+      try { await uploadLocalVideo(v) } catch (err) { setError(`Couldn’t upload "${v.title}": ${storageErrorMessage(err)}`); break }
     }
     setLocal(await listLocalVideos())
     setMoving(false)
@@ -33,14 +33,14 @@ export default function TeacherDashboard() {
   }
 
   async function remove(v) {
-    if (!window.confirm(`¿Borrar "${v.title}"? Esta acción no se puede deshacer.`)) return
+    if (!window.confirm(`Delete "${v.title}"? This can’t be undone.`)) return
     try { await deleteVideo(v) } catch (err) { setError(storageErrorMessage(err)); return }
     load()
   }
 
   async function togglePublished(v) {
     if (!v.published && !v.lines?.length) {
-      setNotice(`"${v.title}" todavía no tiene subtítulos. Ábrelo en "Editar" y pega la transcripción del video.`)
+      setNotice(`"${v.title}" has no subtitles yet. Open it with "Edit" and paste the video’s transcript.`)
       return
     }
     setNotice('')
@@ -53,36 +53,36 @@ export default function TeacherDashboard() {
       {notice && (
         <div className="notice-error" role="alert">
           <p>{notice}</p>
-          <button type="button" className="btn btn-white sm" onClick={() => setNotice('')}>Entendido</button>
+          <button type="button" className="btn btn-white sm" onClick={() => setNotice('')}>OK</button>
         </div>
       )}
       {error && (
         <div className="notice-error" role="alert">
           <p>{error}</p>
-          <button type="button" className="btn btn-white sm" onClick={load}>Intentar otra vez</button>
+          <button type="button" className="btn btn-white sm" onClick={load}>Try again</button>
         </div>
       )}
       {local.length > 0 && (
         <div className="notice-info" role="status">
           <p>
-            Hay <b>{local.length}</b> {local.length === 1 ? 'video guardado' : 'videos guardados'} solo en esta computadora
-            (de antes de usar la nube). Súbelos para que los alumnos los vean en cualquier celular.
+            There {local.length === 1 ? 'is' : 'are'} <b>{local.length}</b> {local.length === 1 ? 'video' : 'videos'} saved only on this computer
+            (from before the cloud). Upload them so students can see them on any phone.
           </p>
           <button type="button" className="btn btn-yellow sm" onClick={moveLocal} disabled={moving}>
-            <Icon name="upload" size={16} /> {moving ? 'Subiendo…' : 'Subirlos a la nube'}
+            <Icon name="upload" size={16} /> {moving ? 'Uploading…' : 'Upload to the cloud'}
           </button>
         </div>
       )}
       <div className="page-head">
-        <h2 className="section-title"><span>Mis videos</span></h2>
-        <button type="button" className="btn btn-red big" onClick={() => go('/profe/nuevo')}><Icon name="upload" /> Subir video</button>
+        <h2 className="section-title"><span>My videos</span></h2>
+        <button type="button" className="btn btn-red big" onClick={() => go('/profe/nuevo')}><Icon name="upload" /> Add video</button>
       </div>
 
-      {videos === null && <p className="empty">Cargando…</p>}
+      {videos === null && <p className="empty">Loading…</p>}
       {videos?.length === 0 && (
         <div className="empty">
-          <p>Todavía no hay videos.</p>
-          <button type="button" className="btn btn-yellow big" onClick={() => go('/profe/nuevo')}>Subir el primero</button>
+          <p>No videos yet.</p>
+          <button type="button" className="btn btn-yellow big" onClick={() => go('/profe/nuevo')}>Add the first one</button>
         </div>
       )}
 
@@ -93,24 +93,24 @@ export default function TeacherDashboard() {
               {thumbnail(v) ? <img src={thumbnail(v)} alt="" loading="lazy" /> : <Icon name="film" size={36} />}
             </div>
             <div className="admin-info">
-              <h3>{v.title || 'Sin título'}</h3>
+              <h3>{v.title || 'Untitled'}</h3>
               <p className="meta">
-                {v.source === 'mp4' ? 'Archivo MP4' : 'YouTube'} · {Math.round(v.end - v.start)} s ·{' '}
-                {v.lines?.length ?? 0} subtítulos · {v.vocab?.length ?? 0} palabras
+                {v.source === 'mp4' ? 'MP4 file' : 'YouTube'} · {Math.round(v.end - v.start)} s ·{' '}
+                {v.lines?.length ?? 0} subtitles · {v.vocab?.length ?? 0} words
               </p>
               <button
                 type="button"
                 className={`badge ${v.published ? 'badge-on' : ''}`}
                 onClick={() => togglePublished(v)}
-                title="Cambiar si los alumnos lo pueden ver"
+                title="Change whether students can see it"
               >
-                <Icon name={v.published ? 'eye' : 'eyeOff'} size={16} /> {v.published ? 'Visible para alumnos' : 'Oculto (borrador)'}
+                <Icon name={v.published ? 'eye' : 'eyeOff'} size={16} /> {v.published ? 'Visible to students' : 'Hidden (draft)'}
               </button>
             </div>
             <div className="admin-actions">
-              <button type="button" className="btn btn-yellow" onClick={() => go(`/profe/editar/${v.id}`)}><Icon name="edit" /> Editar</button>
-              <button type="button" className="btn btn-white" onClick={() => go(`/profe/ver/${v.id}`)}><Icon name="play" /> Ver</button>
-              <button type="button" className="btn btn-white" onClick={() => remove(v)} aria-label={`Borrar ${v.title}`}><Icon name="trash" /></button>
+              <button type="button" className="btn btn-yellow" onClick={() => go(`/profe/editar/${v.id}`)}><Icon name="edit" /> Edit</button>
+              <button type="button" className="btn btn-white" onClick={() => go(`/profe/ver/${v.id}`)}><Icon name="play" /> View</button>
+              <button type="button" className="btn btn-white" onClick={() => remove(v)} aria-label={`Delete ${v.title}`}><Icon name="trash" /></button>
             </div>
           </li>
         ))}

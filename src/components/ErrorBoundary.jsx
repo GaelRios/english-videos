@@ -22,11 +22,11 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children
     return (
       <div className="page empty" role="alert">
-        <p className="empty-title">¡Ups! Algo salió mal</p>
-        <p>Esta pantalla tuvo un problema. Puedes volver al inicio e intentarlo otra vez.</p>
+        <p className="empty-title">Oops! Something went wrong</p>
+        <p>This screen had a problem. Go back home and try again.</p>
         <div className="end-actions">
-          <button type="button" className="btn btn-yellow big" onClick={() => { window.location.hash = '#/' }}>Ir al inicio</button>
-          <button type="button" className="btn btn-white big" onClick={() => window.location.reload()}>Recargar</button>
+          <button type="button" className="btn btn-yellow big" onClick={() => { window.location.hash = '#/' }}>Go home</button>
+          <button type="button" className="btn btn-white big" onClick={() => window.location.reload()}>Reload</button>
         </div>
       </div>
     )

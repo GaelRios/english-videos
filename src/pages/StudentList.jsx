@@ -18,9 +18,9 @@ export default function StudentList() {
   if (error) {
     return (
       <div className="page empty" role="alert">
-        <p className="empty-title">No se pudieron cargar los videos</p>
+        <p className="empty-title">We couldn’t load the videos</p>
         <p>{error}</p>
-        <button type="button" className="btn btn-yellow big" onClick={() => setAttempt((a) => a + 1)}>Intentar otra vez</button>
+        <button type="button" className="btn btn-yellow big" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
       </div>
     )
   }
@@ -28,12 +28,12 @@ export default function StudentList() {
   return (
     <div className="page">
       <div className="welcome">
-        <p>¡Hola{student.name ? `, ${student.name}` : ''}!</p>
-        <span>Elige un video para ver y jugar</span>
+        <p>Hello{student.name ? `, ${student.name}` : ''}!</p>
+        <span>Choose a video to watch and play</span>
       </div>
 
-      {videos === null && <p className="empty">Cargando…</p>}
-      {videos?.length === 0 && <p className="empty">Tu profe todavía no ha subido videos. ¡Vuelve pronto!</p>}
+      {videos === null && <p className="empty">Loading…</p>}
+      {videos?.length === 0 && <p className="empty">Your teacher hasn’t added videos yet. Come back soon!</p>}
 
       <ul className="video-grid">
         {videos?.map((v, i) => {
@@ -50,8 +50,8 @@ export default function StudentList() {
                   <h3>{v.title}</h3>
                   {v.description && <p>{v.description}</p>}
                   <div className="tags">
-                    <span className="tag"><Icon name="chat" size={16} /> {v.lines.length} frases</span>
-                    {best ? <span className="tag tag-gold"><Icon name="trophy" size={16} /> {best.score}/{best.total}</span> : <span className="tag"><Icon name="game" size={16} /> ¡Juega!</span>}
+                    <span className="tag"><Icon name="chat" size={16} /> {v.lines.length} sentences</span>
+                    {best ? <span className="tag tag-gold"><Icon name="trophy" size={16} /> {best.score}/{best.total}</span> : <span className="tag"><Icon name="game" size={16} /> Play!</span>}
                   </div>
                 </div>
               </button>

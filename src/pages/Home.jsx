@@ -23,7 +23,7 @@ export default function Home() {
 
   async function enterTeacher(e) {
     e.preventDefault()
-    if (!email.trim() || !password) return setError('Escribe tu correo y tu contraseña.')
+    if (!email.trim() || !password) return setError('Type your email and password.')
     setBusy(true)
     const err = await teacher.login(email.trim(), password)
     setBusy(false)
@@ -37,36 +37,36 @@ export default function Home() {
 
   return (
     <div className="home">
-      <p className="home-question">¿Quién eres?</p>
+      <p className="home-question">Who are you?</p>
       <div className="roles">
         <form className="role role-student" onSubmit={enterStudent}>
           <StudentArt />
-          <h2>Soy alumno</h2>
-          <p>Mira videos en inglés con subtítulos y juega para aprender.</p>
+          <h2>I’m a student</h2>
+          <p>Watch English videos with subtitles and play games to learn.</p>
           <label className="field">
-            <span>Tu nombre</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Sofía" maxLength={24} autoComplete="given-name" />
+            <span>Your name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sofia" maxLength={24} autoComplete="given-name" />
           </label>
-          <button type="submit" className="btn btn-yellow big"><Icon name="play" /> ¡Ver videos!</button>
+          <button type="submit" className="btn btn-yellow big"><Icon name="play" /> Watch videos!</button>
         </form>
 
         <form className="role role-teacher" onSubmit={enterTeacher}>
           <TeacherArt />
-          <h2>Soy profe</h2>
-          <p>Sube videos de YouTube y crea las tarjetas con sus subtítulos reales.</p>
+          <h2>I’m a teacher</h2>
+          <p>Add YouTube videos and make cards with their real subtitles.</p>
           <label className="field">
-            <span>Correo del profe</span>
+            <span>Teacher email</span>
             <input
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError('') }}
               type="email"
-              placeholder="profe@correo.com"
+              placeholder="teacher@email.com"
               autoComplete="username"
               aria-invalid={Boolean(error)}
             />
           </label>
           <label className="field">
-            <span>Contraseña</span>
+            <span>Password</span>
             <input
               value={password}
               onChange={(e) => { setPassword(e.target.value); setError('') }}
@@ -78,7 +78,7 @@ export default function Home() {
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button type="submit" className="btn btn-white big" disabled={busy}>
-            <Icon name="lock" /> {busy ? 'Entrando…' : 'Entrar al panel'}
+            <Icon name="lock" /> {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </div>

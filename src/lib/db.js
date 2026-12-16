@@ -9,15 +9,15 @@ const BUCKET = 'videos'
 export function storageErrorMessage(err) {
   const msg = String(err?.message || err || '')
   if (!navigator.onLine || /fetch|network|NetworkError/i.test(msg)) {
-    return 'No hay conexión a internet. Revisa el wifi o los datos y vuelve a intentar.'
+    return 'No internet connection. Check your Wi-Fi or data and try again.'
   }
   if (err?.code === '42501' || /row-level security|permission denied/i.test(msg)) {
-    return 'Tu sesión de profe terminó o esta cuenta no tiene permiso. Sal y vuelve a entrar.'
+    return 'Your teacher session ended or this account has no permission. Sign out and sign in again.'
   }
   if (/maximum allowed size|payload too large|413/i.test(msg)) {
-    return 'El archivo es demasiado grande (máximo 50 MB).'
+    return 'The file is too big (max 50 MB).'
   }
-  return `Algo salió mal con el servidor. Intenta otra vez.${msg ? ` (${msg})` : ''}`
+  return `Something went wrong with the server. Please try again.${msg ? ` (${msg})` : ''}`
 }
 
 export const newId = () => crypto.randomUUID()
@@ -149,15 +149,15 @@ export const teacher = {
   async login(email, password) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
-      if (/invalid login credentials/i.test(error.message)) return 'Correo o contraseña incorrectos.'
-      if (/rate limit|too many/i.test(error.message)) return 'Demasiados intentos. Espera un momento.'
+      if (/invalid login credentials/i.test(error.message)) return 'Wrong email or password.'
+      if (/rate limit|too many/i.test(error.message)) return 'Too many tries. Please wait a moment.'
       return storageErrorMessage(error)
     }
     let name
     try { name = await teacherName(data.user.id) } catch (err) { return storageErrorMessage(err) }
     if (name == null) {
       await supabase.auth.signOut()
-      return 'Esta cuenta no tiene permiso de profe.'
+      return 'This account doesn’t have teacher access.'
     }
     state = { userId: data.user.id, name }
     sessionStorage.setItem('ev-teacher', String(Date.now()))
@@ -231,14 +231,14 @@ export async function uploadLocalVideo(v) {
   let filePath = ''
   if (v.source === 'mp4') {
     const rec = await localRun(db, 'files', 'readonly', (s) => s.get(v.id))
-    if (!rec?.blob) throw new Error(`"${v.title}" no tiene su archivo de video en este equipo.`)
+    if (!rec?.blob) throw new Error(`"${v.title}" has no video file on this computer.`)
     filePath = await saveFile(id, new File([rec.blob], `${id}.mp4`, { type: rec.blob.type || 'video/mp4' }))
   }
   await saveVideo({
     ...v,
     id,
     filePath,
-    title: String(v.title || 'Sin título').slice(0, 80),
+    title: String(v.title || 'Untitled').slice(0, 80),
     description: String(v.description || '').slice(0, 120),
     end: Math.min(v.end, v.start + 300),
   })

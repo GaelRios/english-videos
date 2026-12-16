@@ -27,7 +27,7 @@ export default function SubtitleCard({ line, index, active, done, showSpanish, o
       aria-current={active ? 'true' : undefined}
     >
       <span className="card-num" aria-hidden="true">{index + 1}</span>
-      {active && <span className="card-pow" aria-hidden="true">¡AHORA!</span>}
+      {active && <span className="card-pow" aria-hidden="true">NOW!</span>}
 
       <div className="card-body">
         <p className="card-en" lang="en">{line.en}</p>
@@ -35,8 +35,8 @@ export default function SubtitleCard({ line, index, active, done, showSpanish, o
       </div>
 
       <div className="card-actions">
-        <button type="button" className="icon-btn" aria-label="Escuchar la frase" title="Escuchar" onClick={stop(() => speak(line.en, 0.8))}><Icon name="speaker" /></button>
-        <button type="button" className="icon-btn" aria-label="Ver esta parte otra vez" title="Ver otra vez" onClick={stop(() => onRepeat(line))}><Icon name="repeat" /></button>
+        <button type="button" className="icon-btn" aria-label="Listen to the sentence" title="Listen" onClick={stop(() => speak(line.en, 0.8))}><Icon name="speaker" /></button>
+        <button type="button" className="icon-btn" aria-label="Watch this part again" title="Watch again" onClick={stop(() => onRepeat(line))}><Icon name="repeat" /></button>
       </div>
     </li>
   )

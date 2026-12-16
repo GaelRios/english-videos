@@ -12,8 +12,8 @@ import VideoEditor from './pages/VideoEditor'
 function NotFound() {
   return (
     <div className="page empty">
-      <p className="empty-title">Esta página no existe</p>
-      <button type="button" className="btn btn-yellow big" onClick={() => go('/')}>Ir al inicio</button>
+      <p className="empty-title">This page doesn’t exist</p>
+      <button type="button" className="btn btn-yellow big" onClick={() => go('/')}>Go home</button>
     </div>
   )
 }
@@ -50,14 +50,14 @@ export default function App() {
   return (
     <div className="app">
       <header className={`topbar ${isHome ? 'is-home' : ''}`}>
-        <button type="button" className="logo" onClick={() => go(isTeacher ? '/profe' : zone === 'student' ? '/videos' : '/')} aria-label="English Videos, inicio">
+        <button type="button" className="logo" onClick={() => go(isTeacher ? '/profe' : zone === 'student' ? '/videos' : '/')} aria-label="English Videos, home">
           <Logo big={isHome} />
         </button>
         {(isTeacher || zone === 'student') && (
           <div className="user-chip">
-            <span className="user-name"><Icon name={isTeacher ? 'teacher' : 'user'} /> {isTeacher ? teacher.name || 'Profe' : student.name || 'Alumno'}</span>
+            <span className="user-name"><Icon name={isTeacher ? 'teacher' : 'user'} /> {isTeacher ? teacher.name || 'Teacher' : student.name || 'Student'}</span>
             <button type="button" className="btn btn-white sm" onClick={isTeacher ? logout : () => go('/')}>
-              {isTeacher ? <><Icon name="logout" size={16} /> Salir</> : 'Cambiar'}
+              {isTeacher ? <><Icon name="logout" size={16} /> Sign out</> : 'Change'}
             </button>
           </div>
         )}
