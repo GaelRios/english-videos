@@ -48,7 +48,46 @@ function parseTimed(raw) {
   return cues
 }
 
+/**
+ * Formato que da YouTube al copiar su panel de transcripción (o la página entera con Ctrl+A):
+ * cada frase en una línea, con el tiempo, el tiempo "leído" y el texto pegados:
+ *   "0:077 segundosMy scans are…"  →  0:07 · "7 segundos" · "My scans are…"
+ *   "1:051 minuto y 5 segundosHello" →  1:05 · "1 minuto y 5 segundos" · "Hello"
+ * Devuelve { start, text } o null si la línea no es una frase del panel.
+ */
+const UNIT = /^(\d+)\s+(horas?|hours?|minutos?|minutes?|segundos?|seconds?)/
+const JOIN = /^(?:,\s*|\s+y\s+|\s+and\s+|\s+)(?=\d+\s+(?:horas?|hours?|minutos?|minutes?|segundos?|seconds?))/
+
+function parsePanelLine(row) {
+  const m = row.match(/^((?:\d{1,2}:)?\d{1,2}:\d{2})\s*(?=\d+\s+(?:horas?|hours?|minutos?|minutes?|segundos?|seconds?))/)
+  if (!m) return null
+  const start = toSeconds(m[1])
+  if (start == null) return null
+  let rest = row.slice(m[0].length)
+  let units = 0
+  for (;;) {
+    const u = rest.match(UNIT)
+    if (!u) break
+    let used = u[0].length
+    // "1 second" + "so…" no debe leerse como "1 seconds" + "o…"
+    if (u[1] === '1' && u[2].endsWith('s')) used -= 1
+    rest = rest.slice(used)
+    units++
+    const j = rest.match(JOIN)
+    if (!j) break
+    rest = rest.slice(j[0].length)
+  }
+  if (!units) return null
+  return { start, text: cleanText(rest) }
+}
+
 function parseYouTube(raw) {
+  // Si viene del panel copiado (una frase por línea, con el tiempo pegado), se usan solo esas líneas:
+  // así se ignora todo lo demás de la página (títulos, duraciones de otros videos, comentarios…)
+  const rowsAll = raw.split('\n').map((r) => r.trim()).filter(Boolean)
+  const panel = rowsAll.map(parsePanelLine).filter(Boolean)
+  if (panel.length >= 2) return panel.filter((c) => c.text).map((c) => ({ ...c, end: null }))
+
   const cues = []
   let current = null
   const close = () => {

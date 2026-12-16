@@ -430,9 +430,4 @@ input:focus, textarea:focus { outline: none; box-shadow: 0 0 0 4px var(--yellow)
 .chip:active { transform: translate(2px, 2px); box-shadow: none; }
 .game-word.phrase { font-size: clamp(1.2rem, 4.5vw, 1.7rem); line-height: 1.25; }
 .reveal-word { font-family: 'Bangers', sans-serif; font-size: 2.2rem; letter-spacing: 0.04em; }
-.bookmarklet-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.bookmarklet {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 3px solid var(--ink); border-radius: 10px;
-  background: var(--yellow); color: var(--ink); font-weight: 900; text-decoration: none; cursor: grab; box-shadow: 3px 3px 0 var(--ink);
-}
-.bookmarklet:active { cursor: grabbing; }
+kbd { display: inline-block; padding: 0 5px; border: 2px solid var(--ink); border-radius: 5px; background: #fff; font: inherit; font-size: 0.8em; font-weight: 900; box-shadow: 1px 1px 0 var(--ink); }

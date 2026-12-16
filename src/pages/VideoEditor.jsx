@@ -4,7 +4,6 @@ import { go, setNavGuard } from '../lib/router'
 import { getFileUrl, getVideo, newId, saveFile, saveVideo, storageErrorMessage } from '../lib/db'
 import { fmtTime, parseYouTubeId } from '../lib/youtube'
 import { buildLines, importantWords, parseTranscript } from '../lib/transcript'
-import { BOOKMARKLET_HREF } from '../lib/bookmarklet'
 import Icon from '../components/Icon'
 
 const EMPTY = {
@@ -15,7 +14,6 @@ const MAX_MB = 200
 
 export default function VideoEditor({ id }) {
   const playerRef = useRef(null)
-  const bookmarkletRef = useRef(null)
   const [draft, setDraft] = useState(null)
   const [ytInput, setYtInput] = useState('')
   const [range, setRange] = useState({ start: '0', end: '60' })
@@ -60,9 +58,6 @@ export default function VideoEditor({ id }) {
     window.addEventListener('beforeunload', onUnload)
     return () => { setNavGuard(null); window.removeEventListener('beforeunload', onUnload) }
   }, [dirty])
-
-  // React no deja poner enlaces "javascript:" en el JSX; se asigna directo al elemento
-  useEffect(() => { bookmarkletRef.current?.setAttribute('href', BOOKMARKLET_HREF) })
 
   const update = (patch) => { setDraft((d) => ({ ...d, ...patch })); setSaved(false); setDirty(true) }
   const onTime = useCallback((t) => setTime(t), [])
@@ -289,20 +284,13 @@ export default function VideoEditor({ id }) {
             <h3>3. Subtítulos del video</h3>
             <p className="meta">Las tarjetas salen de los subtítulos reales del video, con sus mismos tiempos.</p>
             {draft.source === 'youtube' ? (
-              <>
-                <div className="bookmarklet-box">
-                  <a ref={bookmarkletRef} className="bookmarklet" onClick={(e) => e.preventDefault()} draggable="true" title="Arrástrame a la barra de favoritos">
-                    <Icon name="chat" size={18} /> Copiar subtítulos
-                  </a>
-                  <span className="meta">Arrastra este botón a tu barra de favoritos (una sola vez).</span>
-                </div>
-                <ol className="howto">
-                  <li>Abre el video en YouTube desde una computadora.</li>
-                  <li>Debajo del video toca <b>…más</b> y luego <b>Mostrar transcripción</b>.</li>
-                  <li>Toca <b>Copiar subtítulos</b> en tus favoritos: se copian y se descarga el archivo.</li>
-                  <li>Pégalos en <b>Inglés</b> (o súbelo con <i>sube un archivo</i>). Si el video tiene español, cambia el idioma del panel y repite para <b>Español</b>.</li>
-                </ol>
-              </>
+              <ol className="howto">
+                <li>Abre el video en YouTube desde una computadora.</li>
+                <li>Debajo del video toca <b>…más</b> y luego <b>Mostrar transcripción</b>.</li>
+                <li>Haz clic en cualquier parte de la página y pulsa <kbd>Ctrl</kbd> + <kbd>A</kbd> y luego <kbd>Ctrl</kbd> + <kbd>C</kbd> para copiar todo.</li>
+                <li>Pégalo aquí abajo en <b>Inglés</b> con <kbd>Ctrl</kbd> + <kbd>V</kbd>. La app toma solo los subtítulos y deja fuera el resto de la página.</li>
+                <li>Si el video tiene subtítulos en español, cambia el idioma del panel a <b>Español</b> y repite en <b>Español</b>.</li>
+              </ol>
             ) : (
               <p className="meta">Sube o pega el archivo de subtítulos del video (<code>.srt</code> o <code>.vtt</code>) en inglés y, si lo tienes, en español.</p>
             )}

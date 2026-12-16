@@ -8,7 +8,7 @@ Diseño estilo cómic y responsivo (celular, tablet y computadora).
 **🧑‍🏫 Profe** (la primera vez crea su propio código; después entra con él. 5 intentos fallidos bloquean 1 minuto y la sesión se cierra sola tras 30 min sin uso):
 - Sube videos con un enlace de YouTube o un archivo MP4.
 - Elige el minuto que se muestra (segundo de inicio y de fin).
-- Pega la **transcripción real del video**. En YouTube: *…más → Mostrar transcripción* y luego el botón de favoritos **Copiar subtítulos** (está en el editor), que copia y descarga el archivo. También se puede copiar a mano.
+- Pega la **transcripción real del video**. En YouTube: *…más → Mostrar transcripción*, luego Ctrl+A y Ctrl+C en la página y pegar en la app: la app toma solo los subtítulos.
   Se pega en inglés y, si el video la tiene, en español.
   También acepta archivos `.srt` / `.vtt`. La app crea las tarjetas con esas frases y sus tiempos: **no inventa ni traduce subtítulos**.
   Si una parte no tiene español en el video, la tarjeta queda solo en inglés.
@@ -56,7 +56,6 @@ src/
 ├── components/SubtitleCard(s).jsx
 ├── components/Controls.jsx
 ├── components/Game.jsx           juego
-├── lib/bookmarklet.js            botón "Copiar subtítulos" para usar en youtube.com
 ├── lib/transcript.js             lee la transcripción de YouTube / .srt / .vtt y elige palabras importantes
 └── data/lesson.json              video de ejemplo inicial (sin subtítulos: el profe pega los reales)
 ```
