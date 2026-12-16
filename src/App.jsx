@@ -53,7 +53,6 @@ export default function App() {
         <button type="button" className="logo" onClick={() => go(isTeacher ? '/profe' : zone === 'student' ? '/videos' : '/')} aria-label="English Videos, inicio">
           <Logo big={isHome} />
         </button>
-        {isHome && <p className="tagline">Videos en inglés con subtítulos en español</p>}
         {(isTeacher || zone === 'student') && (
           <div className="user-chip">
             <span className="user-name"><Icon name={isTeacher ? 'teacher' : 'user'} /> {isTeacher ? 'Profe' : student.name || 'Alumno'}</span>

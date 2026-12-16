@@ -10,6 +10,8 @@ const STAMP = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$/
 const STAMP_WITH_TEXT = /^((?:\d{1,2}:)?\d{1,2}:\d{2})\s+(.+)$/
 // YouTube a veces copia también la versión "para lectores de pantalla" del tiempo
 const SPOKEN_TIME = /^\d+\s+(segundos?|seconds?|minutos?|minutes?|horas?|hours?)\b/i
+// Textos de los botones del panel de YouTube que se cuelan al copiar
+const PANEL_UI = /^(sincronizar con el tiempo del video|sync to video time|transcripci[oó]n|transcript|buscar en (el video|la transcripci[oó]n)|search (in video|transcript)|cerrar|close|mostrar transcripci[oó]n|show transcript)$/i
 
 function toSeconds(stamp) {
   const m = stamp.trim().match(STAMP)
@@ -62,7 +64,7 @@ function parseYouTube(raw) {
     if (start != null) { close(); current = { start, parts: [] }; continue }
     const inline = row.match(STAMP_WITH_TEXT)
     if (inline && toSeconds(inline[1]) != null) { close(); current = { start: toSeconds(inline[1]), parts: [inline[2]] }; continue }
-    if (SPOKEN_TIME.test(row)) continue
+    if (SPOKEN_TIME.test(row) || PANEL_UI.test(row)) continue
     if (current) current.parts.push(row) // el texto antes del primer tiempo (títulos del panel) se ignora
   }
   close()
@@ -83,7 +85,14 @@ export function parseTranscript(raw) {
  * Si no hay español para ese momento, queda vacío: la app no traduce por su cuenta.
  */
 export function buildLines(enCues, esCues, from, to) {
-  const inRange = enCues.filter((c) => c.start >= from && c.start < to)
+  // Frases que empiezan en el mismo momento se muestran juntas, como en el video
+  const inRange = []
+  for (const c of enCues) {
+    if (c.start < from || c.start >= to) continue
+    const prev = inRange[inRange.length - 1]
+    if (prev && Math.abs(prev.start - c.start) < 0.05) inRange[inRange.length - 1] = { ...prev, text: `${prev.text} ${c.text}`, end: c.end ?? prev.end }
+    else inRange.push(c)
+  }
   return inRange.map((c, i) => {
     const end = Math.min(inRange[i + 1]?.start ?? c.end ?? to, to)
     const es = esCues
