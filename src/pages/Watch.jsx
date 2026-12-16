@@ -111,7 +111,7 @@ export default function Watch({ id, preview = false }) {
             {ended && (
               <div className="end-screen" role="dialog" aria-label="Terminó el video">
                 <div>
-                  <p className="end-pow">¡BOOM!</p>
+                  <p className="end-pow">¡Lo lograste!</p>
                   <h2>¡Terminaste el video!</h2>
                   <div className="end-actions">
                     {tab !== 'game' && <button type="button" className="btn btn-yellow big" onClick={() => openTab('game')}><Icon name="game" /> ¡A jugar!</button>}

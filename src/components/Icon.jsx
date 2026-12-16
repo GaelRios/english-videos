@@ -1,4 +1,4 @@
-// Íconos propios con trazo grueso, para que combinen con el estilo de cómic.
+// Íconos propios con trazo grueso, para que combinen con el estilo infantil.
 const PATHS = {
   play: <path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z" fill="currentColor" stroke="none" />,
   speaker: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11" /></>,

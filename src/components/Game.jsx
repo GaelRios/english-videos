@@ -30,7 +30,7 @@ function vocabDistractors(vocab, item, key, n) {
 const WORD_TOKEN = /^([A-Za-z][A-Za-z']*)[.,!?;:]*$/
 const cleanWord = (token) => token.match(WORD_TOKEN)?.[1] ?? ''
 
-const PRAISE = ['¡Muy bien!', '¡Genial!', '¡Eres un héroe!', '¡Excelente!', '¡Súper!']
+const PRAISE = ['¡Muy bien!', '¡Genial!', '¡Eres una estrella!', '¡Excelente!', '¡Súper!']
 const PRAISE_EN = ['Great job!', 'Awesome!', 'Super!', 'Well done!', 'Fantastic!']
 
 /**
@@ -168,7 +168,7 @@ export default function Game({ video, onBack, active = true }) {
   useEffect(() => {
     if (done) {
       student.saveScore(video.id, hits, questions.length)
-      if (hits / questions.length >= 0.5) speak(hits === questions.length ? 'Perfect! You are a hero!' : 'Great job!', 0.9)
+      if (hits / questions.length >= 0.5) speak(hits === questions.length ? 'Perfect! You are a star!' : 'Great job!', 0.9)
     }
   }, [done]) // eslint-disable-line react-hooks/exhaustive-deps
 

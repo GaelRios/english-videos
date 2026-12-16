@@ -1,7 +1,7 @@
 # English Videos — prototipo de plataforma
 
 Plataforma en React + Vite para aprender inglés con videos cortos.
-Diseño estilo cómic y responsivo (celular, tablet y computadora).
+Diseño infantil (cielo, colores suaves, letra redondeada) y responsivo (celular, tablet y computadora).
 
 ## Dos usuarios
 
@@ -18,7 +18,7 @@ Diseño estilo cómic y responsivo (celular, tablet y computadora).
 
 **🧒 Alumno** (escribe su nombre):
 - Ve la lista de videos publicados, con su mejor puntaje 🏆.
-- Mira el video con el subtítulo en un globo de cómic y las tarjetas de frases
+- Mira el video con el subtítulo en un globo de diálogo y las tarjetas de frases
   (🔊 escuchar, 🔁 repetir, español sí/no, velocidad).
 - Juega: 8 preguntas de 5 tipos: ¿qué significa?, ¿cómo se dice?, escucha y elige,
   ordena la frase y completa la frase. Racha 🔥, medalla y confeti al final.
