@@ -1,70 +1,44 @@
-import { go, match, useRoute } from './lib/router'
-import { student, teacher } from './lib/db'
-import Logo from './components/Logo'
-import Icon from './components/Icon'
-import ErrorBoundary from './components/ErrorBoundary'
-import Home from './pages/Home'
-import StudentList from './pages/StudentList'
-import Watch from './pages/Watch'
-import TeacherDashboard from './pages/TeacherDashboard'
-import VideoEditor from './pages/VideoEditor'
-
-function NotFound() {
-  return (
-    <div className="page empty">
-      <p className="empty-title">This page doesn’t exist</p>
-      <button type="button" className="btn btn-yellow big" onClick={() => go('/')}>Go home</button>
-    </div>
-  )
-}
-
-// Decide qué pantalla mostrar y de quién es: 'home', 'student' o 'teacher'
-function resolve(path) {
-  let p
-  if (path === '/' || path === '') return { zone: 'home', page: <Home /> }
-  if (path === '/videos') return { zone: 'student', page: <StudentList /> }
-  if ((p = match('/ver/:id', path))) return { zone: 'student', page: <Watch key={p.id} id={p.id} /> }
-
-  if (path === '/profe' || path.startsWith('/profe/')) {
-    // Sin sesión de profe: vuelve a la pantalla de inicio
-    if (!teacher.loggedIn) return { zone: 'home', page: <Home /> }
-    if (path === '/profe') return { zone: 'teacher', page: <TeacherDashboard /> }
-    if (path === '/profe/nuevo') return { zone: 'teacher', page: <VideoEditor key="new" /> }
-    if ((p = match('/profe/editar/:id', path))) return { zone: 'teacher', page: <VideoEditor key={p.id} id={p.id} /> }
-    if ((p = match('/profe/ver/:id', path))) return { zone: 'teacher', page: <Watch key={`p-${p.id}`} id={p.id} preview /> }
-  }
-  return { zone: 'other', page: <NotFound /> }
-}
+import { onIdTokenChanged, signOut } from 'firebase/auth'
+import { useEffect, useState } from 'react'
+import { auth, configured } from './lib/firebase.js'
+import { SignIn, TeacherJoin, TutorSignup } from './pages/Access.jsx'
+import Student from './pages/Student.jsx'
+import Teacher from './pages/Teacher.jsx'
+import Tutor from './pages/Tutor.jsx'
 
 export default function App() {
-  const path = useRoute()
-  const { zone, page } = resolve(path)
-  const isHome = zone === 'home'
-  const isTeacher = zone === 'teacher'
+  const [session, setSession] = useState(undefined) // undefined = cargando, null = sin sesión
+  const [joining, setJoining] = useState(null) // null, 'tutor' o 'teacher'
 
-  function logout() {
-    teacher.logout()
-    go('/')
-  }
+  useEffect(() => onIdTokenChanged(auth, async (user) => {
+    if (!user) return setSession(null)
+    try {
+      const { claims } = await user.getIdTokenResult()
+      setSession({ user, role: claims.role ?? null })
+    } catch {
+      setSession(null)
+    }
+  }), [])
 
+  if (!configured) return <main className="page narrow"><h1>Almost ready</h1><p>This site is not connected to its database yet.</p></main>
+  if (session === undefined) return <p className="loading" role="status">Loading…</p>
+
+  const leave = () => { setJoining(null); signOut(auth) }
+  const { user, role } = session ?? {}
+  // Con cuenta pero sin rol: el registro del tutor quedó a medias y aquí se termina
+  const signup = user ? !role : Boolean(joining)
   return (
-    <div className="app">
-      <header className={`topbar ${isHome ? 'is-home' : ''}`}>
-        <button type="button" className="logo" onClick={() => go(isTeacher ? '/profe' : zone === 'student' ? '/videos' : '/')} aria-label="English Videos, home">
-          <Logo big={isHome} />
-        </button>
-        {(isTeacher || zone === 'student') && (
-          <div className="user-chip">
-            <span className="user-name"><Icon name={isTeacher ? 'teacher' : 'user'} /> {isTeacher ? teacher.name || 'Teacher' : student.name || 'Student'}</span>
-            <button type="button" className="btn btn-white sm" onClick={isTeacher ? logout : () => go('/')}>
-              {isTeacher ? <><Icon name="logout" size={16} /> Sign out</> : 'Change'}
-            </button>
-          </div>
-        )}
+    <>
+      <header className="bar">
+        <span className="brand"><img src="/favicon.svg" alt="" width="34" height="34" />English Academy</span>
+        {user && <button className="btn quiet" onClick={leave}>Sign out</button>}
       </header>
-      <main>
-        <ErrorBoundary resetKey={path}>{page}</ErrorBoundary>
-      </main>
-    </div>
+      {signup && joining === 'teacher' && <TeacherJoin user={user} onBack={user ? leave : () => setJoining(null)} />}
+      {signup && joining !== 'teacher' && <TutorSignup user={user} onBack={user ? leave : () => setJoining(null)} onTeacher={() => setJoining('teacher')} />}
+      {!signup && !user && <SignIn onJoin={() => setJoining('tutor')} onTeacher={() => setJoining('teacher')} />}
+      {role === 'student' && <Student uid={user.uid} />}
+      {role === 'tutor' && <Tutor uid={user.uid} />}
+      {role === 'teacher' && <Teacher />}
+    </>
   )
 }

@@ -1,0 +1,23 @@
+rules_version = '2';
+// Archivos: la profe sube videos; los alumnos solo abren lo publicado de su nivel.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function role() { return request.auth != null ? request.auth.token.get('role', '') : ''; }
+    function forMyLevel(collection, id) {
+      let item = firestore.get(/databases/(default)/documents/$(collection)/$(id)).data;
+      return role() == 'student' && item.published == true
+        && item.level == firestore.get(/databases/(default)/documents/students/$(request.auth.uid)).data.level;
+    }
+    match /videos/{id} {
+      allow get: if role() == 'teacher' || forMyLevel('videos', id);
+      allow create: if role() == 'teacher'
+        && request.resource.size <= 2048 * 1024 * 1024 // películas hasta 2 GB; videos cortos hasta 300 MB (lo revisa la pantalla)
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if role() == 'teacher';
+    }
+    // Audios de las lecturas: los sube el servidor
+    match /lessons/{id} {
+      allow get: if role() == 'teacher' || forMyLevel('lessons', id);
+    }
+  }
+}

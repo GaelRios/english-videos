@@ -1,20 +1,28 @@
 {
-  "name": "avengers-english",
+  "name": "english-academy",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "emulators": "node scripts/emulators.mjs",
+    "seed": "node scripts/seed.mjs",
+    "test:unit": "node --test \"functions/test/*.test.js\"",
+    "test:emulator": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.1",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
+    "firebase": "^13.5.1",
+    "mp4box": "^2.6.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^5.0.0",
-    "vite": "^7.0.0"
+    "@vitejs/plugin-react": "^6.3.1",
+    "firebase-tools": "^16.0.1",
+    "kokoro-js": "^1.2.1",
+    "vite": "^8.4.4"
   }
 }

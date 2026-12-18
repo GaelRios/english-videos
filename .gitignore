@@ -3,7 +3,12 @@ dist
 *.log
 .env
 .env.*
+!.env.example
+# Datos de prueba del simulador (no son secretos)
+!functions/.env.demo-english-academy
+.firebase
+firebase-export-*
+*service-account*.json
 .DS_Store
 Thumbs.db
-.vscode/*
-!.vscode/extensions.json
+demo-capturas

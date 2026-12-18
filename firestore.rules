@@ -1,0 +1,50 @@
+rules_version = '2';
+// Nadie escribe desde el navegador: todo cambio pasa por las funciones del servidor.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
+    function isTeacher() { return role() == 'teacher'; }
+    // Un alumno solo ve contenido publicado de SU nivel (el nivel lo pone el examen en el servidor)
+    function forMyLevel() {
+      return role() == 'student' && resource.data.published == true
+        && resource.data.level == get(/databases/$(database)/documents/students/$(request.auth.uid)).data.level;
+    }
+    function mine() { return signedIn() && (resource.data.studentId == request.auth.uid || resource.data.tutorId == request.auth.uid); }
+
+    match /tutors/{uid} {
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+    }
+    match /students/{uid} {
+      allow read: if isTeacher() || (signedIn() && (request.auth.uid == uid || resource.data.tutorId == request.auth.uid));
+    }
+    match /results/{id} {
+      allow read: if isTeacher() || mine();
+    }
+    match /progress/{id} {
+      allow read: if isTeacher() || mine();
+    }
+    match /scores/{id} {
+      allow read: if isTeacher() || mine();
+    }
+    match /decks/{id} {
+      allow read: if isTeacher() || forMyLevel();
+    }
+    match /lessons/{id} {
+      allow read: if isTeacher() || forMyLevel();
+    }
+    match /videos/{id} {
+      allow read: if isTeacher() || forMyLevel();
+    }
+    match /cards/{id} {
+      allow read: if isTeacher() || forMyLevel();
+    }
+    // Respuestas de las clases y del examen: ni la profe las lee desde el navegador.
+    match /lessonKeys/{id} {
+      allow read, write: if false;
+    }
+    match /attempts/{id} {
+      allow read, write: if false;
+    }
+  }
+}
